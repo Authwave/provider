@@ -1,5 +1,6 @@
 <?php
 use Authwave\Admin\Application\ApplicationCatalogue;
+use Authwave\Admin\Dashboard\DashboardRepository;
 use Authwave\Admin\Onboarding\AdminArea;
 use Authwave\Email\EmailRepository;
 use Authwave\Model\ApplicationRepository;
@@ -46,7 +47,7 @@ function go_before(ApplicationRepository $repository, ApplicationCatalogue $cata
 
 function go(UserRepository $users, ApplicationCatalogue $catalogue,
 	AdminArea $area, Binder $binder, Input $input, Request $request, FlashSession $flash,
-	Sudo $sudo, ApplicationRepository $applications, Response $response):void {
+	Sudo $sudo, ApplicationRepository $applications, Response $response, DashboardRepository $dashboard):void {
 	$application = $catalogue->selected();
 	$actor = $area->administrator();
 	$sudoUntil = $sudo->expiresAt($actor);
@@ -83,7 +84,35 @@ function go(UserRepository $users, ApplicationCatalogue $catalogue,
 		$details []= $selected[0];
 	}
 
-	$sessions = $users->currentlyLoggedIn($actor, $application->identifier);
+	$activePeriod = $input->get("activePeriod", Input::DATA_QUERYSTRING) ?? "7d";
+	if(!is_string($activePeriod) || !in_array($activePeriod, ["24h", "7d", "30d"], true)) {
+		throw new HttpUnprocessableEntity();
+	}
+	$now = new DateTimeImmutable("now", new DateTimeZone("UTC"));
+	$history = $dashboard->activeUsers($actor, $application->identifier, $activePeriod, $now);
+	$binder->bindKeyValue("activePeriod", $activePeriod);
+	$binder->bindKeyValue("activeUserChartData", json_encode($history, JSON_THROW_ON_ERROR));
+	$binder->bindKeyValue("activeUserCount", number_format($history->current));
+	$binder->bindKeyValue("activeUserPeak", number_format($history->peak));
+	$binder->bindKeyValue("activeUserAsOf", $now->format("Y-m-d H:i:s"));
+	$binder->bindListCallback($history->series, function(Element $element, array $fields, int $index):array {
+		$fields["index"] = $index;
+		$fields["dates"] = (new DateTimeImmutable($fields["from"]))->format("j M H:i")
+			. " – " . (new DateTimeImmutable($fields["to"]))->format("j M H:i") . " UTC";
+		return $fields;
+	}, templateName: "active-comparisons");
+	$chartRows = [];
+	foreach($history->labels as $index => $label) {
+		$chartRows []= ["time" => (new DateTimeImmutable($history->series[0]["times"][$index]))
+			->format("Y-m-d H:i"), "current" => $history->series[0]["values"][$index],
+			"previous" => $history->series[1]["values"][$index],
+			"earlier" => $history->series[2]["values"][$index]];
+	}
+	$binder->bindList($chartRows, templateName: "active-user-history");
+	$binder->bindKeyValue("userDeployment", $deploymentId);
+	$binder->bindKeyValue("userSort", $sort);
+	$binder->bindKeyValue("usersPage", $page);
+	$sessions = $users->currentlyLoggedIn($actor, $application->identifier, $now);
 	$count = count($sessions);
 	$binder->bindKeyValue("activeSessionsLabel", $count === 1 ? "1 active session" : "$count active sessions");
 	$currentUsers = [];
@@ -113,8 +142,8 @@ function go(UserRepository $users, ApplicationCatalogue $catalogue,
 		];
 	}, templateName: "current-sessions");
 
-	$failures = $users->latestFailures($actor, $application->identifier);
-	foreach(["users" => $rows, "user-details" => $details, "failed-users" => $failures] as $template => $items) {
+	$binder->bindKeyValue("emptyCurrentUsers", count($currentUsers) === 0);
+	foreach(["users" => $rows, "user-details" => $details] as $template => $items) {
 		$binder->bindListCallback($items, function(Element $element, array $fields, int $index)use($items, $template, $users, $actor, $binder, $sudo):array {
 			$activity = $items[$index];
 			$user = $activity->user;
@@ -191,7 +220,6 @@ function go(UserRepository $users, ApplicationCatalogue $catalogue,
 
 	$binder->bindKeyValue("showUserConfirmation", $confirmationId !== null);
 	$binder->bindKeyValue("hasUsers", count($rows) > 0);
-	$binder->bindKeyValue("hasFailures", count($failures) > 0);
 	$binder->bindKeyValue("userCount", "$total users · Page $page");
 	$binder->bindKeyValue("applicationId", $application->identifier);
 	$binder->bindKeyValue("search", $search);

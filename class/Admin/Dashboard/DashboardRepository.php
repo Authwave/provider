@@ -15,6 +15,56 @@ readonly class DashboardRepository {
 
 	public function __construct(private QueryCollection $queries) {}
 
+	public function activeUsers(User $actor, string $applicationId, string $period = "7d",
+		?DateTimeImmutable $now = null):ActiveUserHistory {
+		$now = ($now ?? new DateTimeImmutable("now", new DateTimeZone("UTC")))
+			->setTimezone(new DateTimeZone("UTC"));
+		$rows = $this->queries->fetchAll("activeSessions", [
+			"actorId" => $actor->id, "applicationId" => $applicationId, "now" => $now,
+		]);
+		$events = [];
+		$previousUser = null;
+		$previousStart = $previousEnd = 0;
+		foreach($rows as $row) {
+			$start = (new DateTimeImmutable($row->getString("createdAt"),
+				new DateTimeZone("UTC")))->getTimestamp();
+			$end = (new DateTimeImmutable($row->getString("expiresAt"),
+				new DateTimeZone("UTC")))->getTimestamp();
+			if($ended = $row->getString("endedAt")) {
+				$end = min($end, (new DateTimeImmutable($ended, new DateTimeZone("UTC")))->getTimestamp());
+			}
+			if($row->getBool("managed")) {
+				$lastActivity = $row->getString("lastActivityAt");
+				$idle = $row->getInt("idleTimeoutMinutes");
+				if($lastActivity === null || $idle === null) {
+					continue;
+				}
+				$end = min($end, (new DateTimeImmutable($lastActivity, new DateTimeZone("UTC")))
+					->modify("+$idle minutes")->getTimestamp());
+			}
+			if($end <= $start) {
+				continue;
+			}
+			$userId = $row->getString("userId");
+			if($userId === $previousUser && $start <= $previousEnd) {
+				$previousEnd = max($previousEnd, $end);
+				continue;
+			}
+			if($previousUser !== null) {
+				$events[$previousStart] = ($events[$previousStart] ?? 0) + 1;
+				$events[$previousEnd] = ($events[$previousEnd] ?? 0) - 1;
+			}
+			$previousUser = $userId;
+			$previousStart = $start;
+			$previousEnd = $end;
+		}
+		if($previousUser !== null) {
+			$events[$previousStart] = ($events[$previousStart] ?? 0) + 1;
+			$events[$previousEnd] = ($events[$previousEnd] ?? 0) - 1;
+		}
+		return new ActiveUserHistory($events, $now, $period);
+	}
+
 	public function totals(User $actor, string $applicationId,
 		DateTimeImmutable $start, DateTimeImmutable $end, ?string $deploymentId = null):DashboardTotals {
 		$row = $this->queries->fetch("totals",

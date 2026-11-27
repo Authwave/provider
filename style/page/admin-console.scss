@@ -336,6 +336,66 @@ body.dir--admin {
 		}
 	}
 
+	#logged-in-users {
+		max-inline-size: none;
+		container: active-users / inline-size;
+		--active-user-current: var(--theme-color-primary);
+		--active-user-previous: var(--theme-color-secondary);
+		--active-user-earlier: color-mix(in srgb, var(--theme-color-primary) 45%, var(--theme-color-surface));
+	}
+
+	.active-user-period { --theme-actions-padding-block-start: 0; }
+
+	.active-user-charts {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--theme-space-6);
+
+		figure { margin: 0; min-inline-size: 0; }
+		.chart { overflow: hidden; }
+		figcaption { font-weight: var(--theme-label-weight); margin-block-end: var(--theme-space-3); }
+
+		@container active-users (min-width: 44rem) {
+			grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+		}
+	}
+
+	.active-user-radial { max-inline-size: 20rem; inline-size: 100%; }
+	.active-user-ring {
+		position: relative;
+		aspect-ratio: 1;
+		> .chart { position: absolute; inset: 0; z-index: 1; }
+	}
+	.active-user-total {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		pointer-events: none;
+		strong { font-size: clamp(2rem, 6vw, 3.25rem); color: var(--theme-color-heading); }
+		span { font-size: var(--theme-small-size); }
+	}
+	.active-user-timeline {
+		display: flex;
+		flex-direction: column;
+		> .chart { flex: 1; min-block-size: 16rem; min-inline-size: 0; }
+	}
+	.active-user-comparisons {
+		@extend %l-grid;
+		--theme-grid-columns: 3;
+		--theme-grid-min: 12rem;
+		margin: 0;
+		> div { min-inline-size: 0; }
+		dt { font-size: var(--theme-label-size); font-weight: var(--theme-label-weight); }
+		dt::before { content: ""; display: inline-block; inline-size: .6rem; block-size: .6rem; margin-inline-end: .5rem; border-radius: 50%; background: var(--active-user-current); }
+		[data-series="1"] dt::before { background: var(--active-user-previous); }
+		[data-series="2"] dt::before { background: var(--active-user-earlier); }
+		dd { margin: var(--theme-space-1) 0; font-size: 1.5rem; font-weight: var(--theme-heading-weight); }
+		small { display: block; color: var(--theme-color-muted); font-size: var(--theme-small-size); font-weight: normal; }
+	}
+
 	.current-users {
 		--current-user-row-size: calc(2lh + var(--theme-space-1) + 2 * var(--theme-space-3) + 1px);
 		max-block-size: calc(5 * var(--current-user-row-size));

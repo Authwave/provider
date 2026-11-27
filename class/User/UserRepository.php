@@ -575,18 +575,20 @@ readonly class UserRepository {
 	}
 
 	/** @return list<UserSession> */
-	public function currentlyLoggedIn(User $actor, string $applicationId):array {
+	public function currentlyLoggedIn(User $actor, string $applicationId,
+		?DateTimeImmutable $now = null):array {
 		$this->applicationRepo->get($actor, $applicationId);
 		$result = [];
 
-		$now = (new DateTimeImmutable())->format("Y-m-d H:i:s");
+		$now ??= new DateTimeImmutable("now", new DateTimeZone("UTC"));
 
-		$rows = $this->queries->fetchAll("currentlyLoggedIn", $actor->id, $applicationId, $now);
+		$rows = $this->queries->fetchAll("currentlyLoggedIn", $actor->id, $applicationId,
+			$now->format("Y-m-d H:i:s"));
 
 		foreach($rows as $row) {
 			$session = $this->rowToSession($row);
 
-			if($session->isActive(new DateTimeImmutable("now", new DateTimeZone("UTC")))) {
+			if($session->isActive($now)) {
 				$result []= $session;
 			}
 		}

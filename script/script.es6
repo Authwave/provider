@@ -13,3 +13,4 @@ import "./app/conditional-fields.es6";
 import "./component/admin-chart.es6";
 
 import "./ui/email-template.es6";
+import "./component/active-user-chart.es6";

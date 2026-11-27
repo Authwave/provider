@@ -507,7 +507,6 @@ class FeatureContext extends MinkContext {
 		$this->assertSession()->elementTextContains("css", "#all-users", "al•••@ex••••••••••");
 		$this->assertSession()->elementTextContains("css", "#all-users", "bo•@ex••••••••••");
 		$this->assertSession()->elementTextContains("css", "#all-users", "st•••••@ex••••••••••");
-		$this->assertSession()->elementTextContains("css", "#login-failures", "bo•@ex••••••••••");
 		$html = $this->getSession()->getPage()->getContent();
 
 		foreach(["alice@example.test", "bob@example.test", "staging@example.test", "private@example.test"] as $email) {
@@ -534,7 +533,6 @@ class FeatureContext extends MinkContext {
 		$this->assertSession()->elementTextContains("css", "#all-users", "alice@example.test");
 		$this->assertSession()->elementTextContains("css", "#all-users", "bob@example.test");
 		$this->assertSession()->elementTextContains("css", "#all-users", "staging@example.test");
-		$this->assertSession()->elementTextContains("css", "#login-failures", "bob@example.test");
 	}
 
 	#[Given("the Clipboard API is unavailable")]
@@ -664,14 +662,15 @@ JS), "User search must follow its container width and keep the correct scripting
 			$this->expect($this->getSession()->evaluateScript("document.documentElement.scrollWidth <= innerWidth"),
 				"The Users page must fit a $width pixel viewport.");
 			$this->expect($this->getSession()->evaluateScript('(() => {
-				const panels = ["logged-in-users", "login-failures", "all-users", "add-user"]
+				const panels = ["logged-in-users", "all-users", "add-user"]
 					.map(id => document.getElementById(id).getBoundingClientRect());
-				const [current, failures, users, add] = panels;
+				const [current, users, add] = panels;
 				const same = (first, second) => Math.abs(first - second) < 2;
-				return same(users.left, current.left) && same(users.width, current.width)
-					&& same(add.left, failures.left) && same(add.width, failures.width)
-					&& (same(current.top, failures.top) ? same(users.top, add.top) : add.top >= users.bottom);
-			})()'), "Both rows of Users panels must share their column alignment.");
+				return same(users.left, current.left) && current.bottom <= users.top
+					&& (same(users.top, add.top)
+						? same(users.width, add.width) && same(add.right, current.right)
+						: add.top >= users.bottom && same(users.width, current.width) && same(add.width, current.width));
+			})()'), "The current-users panel must span the width above the aligned user panels.");
 			$this->expect($this->getSession()->evaluateScript('(() => {
 				const table = document.querySelector("#all-users table");
 				const labels = Array.from(table.querySelectorAll("thead th"), header => header.textContent);
@@ -2113,6 +2112,178 @@ JS), "The deployment badge must be above the main content and fit the viewport."
 		$this->expect((int)$query->fetchColumn() === 1, 'Deployment was deleted before confirmation.');
 		$this->expect((int)$database->query("select count(*) from Audit where action = 'DEPLOYMENT_DELETED'")->fetchColumn() === 0,
 			'Unconfirmed deletion must not be audited as successful.');
+	}
+
+	#[Given('the application has active-user comparison history')]
+	public function activeUserHistoryFixtures():void {
+		$database = new PDO("sqlite:" . getenv("BEHAT_DATABASE"));
+		$insert = $database->prepare("insert into UserSession(id,userId,createdAt,expiresAt,endedAt,lastActivityAt,idleTimeoutMinutes,managed) values (?,?,?,?,?,?,?,?)");
+		$now = time();
+		$stamp = fn(int $offset):string => gmdate("Y-m-d H:i:s", $now + $offset);
+		$insert->execute(["active-alice", "alice", $stamp(-3600), $stamp(3600), null, null, null, 0]);
+		$insert->execute(["active-alice-duplicate", "alice", $stamp(-1800), $stamp(7200), null, null, null, 0]);
+		$insert->execute(["active-staging", "staging-user", $stamp(-1800), $stamp(7200), null, $stamp(0), 30, 1]);
+		$insert->execute(["active-ended", "bob", $stamp(-1800), $stamp(7200), $stamp(-60), null, null, 0]);
+		$insert->execute(["previous-alice", "alice", $stamp(-608400), $stamp(-601200), null, null, null, 0]);
+		foreach(["alice", "bob", "staging-user"] as $user) {
+			$insert->execute(["earlier-$user", $user, $stamp(-1213200), $stamp(-1206000), null, null, null, 0]);
+		}
+		foreach(range(1, 5) as $number) {
+			$database->prepare("insert into User(id,applicationDeploymentId,email) values (?,'managed-development',?)")
+				->execute(["active-peak-$number", "peak$number@example.test"]);
+			$insert->execute(["peak-$number", "active-peak-$number", $stamp(-2595600), $stamp(-2588400), null, null, null, 0]);
+		}
+		$insert->execute(["private-active", "private-user", $stamp(-3600), $stamp(7200), null, null, null, 0]);
+	}
+
+	#[Then('the active-user charts should show :current current, :previous previous, :earlier earlier and :peak peak users')]
+	public function activeUserChartCounts(int $current, int $previous, int $earlier, int $peak):void {
+		$this->expect($this->getSession()->wait(5000,
+			'document.querySelectorAll("[data-active-user-charts] svg").length === 2'),
+			"Both active-user charts must render as SVG.");
+		$payload = $this->getSession()->evaluateScript('JSON.parse(document.querySelector("[data-active-user-charts]").dataset.chart)');
+		$this->expect(array_column($payload["series"], "count") === [$current, $previous, $earlier],
+			"The three charts must use distinct users at matching period endpoints.");
+		$this->expect($payload["peak"] === $peak && $payload["current"] === $current,
+			"The rings must use the recorded peak and current distinct-user count.");
+		$this->expect(!str_contains(json_encode($payload), "@example.test"),
+			"Chart payloads must contain only aggregate values, without user email addresses.");
+	}
+
+	#[Then('the active-user charts should fit narrow and wide screens')]
+	public function activeUserChartLayout():void {
+		foreach([1440, 390, 280] as $width) {
+			$this->getSession()->resizeWindow($width, 1000);
+			foreach(["light", "dark"] as $scheme) {
+				$this->getSession()->executeScript("document.documentElement.dataset.colorScheme = '$scheme'; document.dispatchEvent(new Event('authwave:color-scheme-change'))");
+				$this->expect($this->getSession()->wait(5000, '(() => {
+					const radial = document.querySelector(".active-user-ring").getBoundingClientRect();
+					const figures = [...document.querySelectorAll(".active-user-charts figure")].map(el => el.getBoundingClientRect());
+					const row = document.querySelector(".active-user-charts").getBoundingClientRect();
+					const aligned = row.width >= 704 ? figures[1].left >= figures[0].right && Math.abs(figures[0].top - figures[1].top) < 2 : figures[1].top >= figures[0].bottom;
+					return aligned && Math.abs(radial.width - radial.height) < 1
+						&& document.documentElement.scrollWidth <= innerWidth
+						&& [...document.querySelectorAll(".active-user-charts .chart")].every(chart => Math.abs(chart.clientWidth - chart.querySelector("svg").getBoundingClientRect().width) < 2);
+				})()'), "Square radial and responsive line charts must fit $width pixels in $scheme mode.");
+			}
+			if($width === 1440) {
+				file_put_contents("/tmp/authwave-active-users-wide.png", $this->getSession()->getScreenshot());
+			}
+		}
+	}
+
+	#[Then('the radial tooltip should stay above the centre label without disrupting hover')]
+	public function radialTooltipHover():void {
+		$this->getSession()->resizeWindow(1440, 1000);
+		$this->getSession()->executeScript('(() => {
+			const chart = document.querySelector("[data-active-user-radial]");
+			chart.scrollIntoView({block: "center"});
+			window.radialHoverResult = null;
+			const bounds = chart.getBoundingClientRect();
+			const radius = bounds.width * .33;
+			const move = angle => {
+				const x = bounds.left + bounds.width / 2 + radius * Math.sin(angle);
+				const y = bounds.top + bounds.height / 2 - radius * Math.cos(angle);
+				const target = document.elementFromPoint(x, y);
+				target.dispatchEvent(new MouseEvent("mousemove", {bubbles: true, view: window, clientX: x, clientY: y}));
+				return target;
+			};
+			move(Math.PI / 4);
+			let frames = 0;
+			const layerCheck = () => {
+				if(++frames < 20) { requestAnimationFrame(layerCheck); return; }
+				const tooltip = chart.querySelector(".active-user-tooltip");
+				if(!tooltip) { window.radialHoverResult = {error: "Tooltip did not appear"}; return; }
+				const label = document.querySelector(".active-user-total strong");
+				const tip = tooltip.getBoundingClientRect(), centre = label.getBoundingClientRect();
+				const left = Math.max(tip.left, centre.left), right = Math.min(tip.right, centre.right);
+				const top = Math.max(tip.top, centre.top), bottom = Math.min(tip.bottom, centre.bottom);
+				const overlap = right > left && bottom > top;
+				const previousPointerEvents = tooltip.style.pointerEvents;
+				tooltip.style.pointerEvents = "auto";
+				label.style.pointerEvents = "auto";
+				const front = overlap ? document.elementFromPoint((left + right) / 2, (top + bottom) / 2) : null;
+				const layered = tooltip.contains(front);
+				tooltip.style.pointerEvents = previousPointerEvents;
+				label.style.pointerEvents = "";
+				const originalPath = move(Math.PI / 3).getAttribute("d");
+				let samples = 0, stable = true, visible = true;
+				const hoverCheck = () => {
+					const target = move(Math.PI / 3);
+					stable = stable && target.getAttribute("d") === originalPath;
+					const style = getComputedStyle(tooltip);
+					visible = visible && style.visibility !== "hidden" && style.display !== "none" && Number(style.opacity) > .9;
+					if(++samples < 30) { requestAnimationFrame(hoverCheck); return; }
+					window.radialHoverResult = {overlap, layered, stable, visible, samples, pointerEvents: style.pointerEvents};
+				};
+				requestAnimationFrame(hoverCheck);
+			};
+			requestAnimationFrame(layerCheck);
+		})()');
+		$this->expect($this->getSession()->wait(5000, "window.radialHoverResult !== null"),
+			"The radial hover check must finish.");
+		$result = $this->getSession()->evaluateScript("window.radialHoverResult");
+		$this->expect(($result["overlap"] ?? false) && ($result["layered"] ?? false),
+			"The tooltip must render in front of the centre label: " . json_encode($result));
+		$this->expect($result["stable"] && $result["visible"] && $result["pointerEvents"] === "none",
+			"The tooltip must not steal ring hover or flicker: " . json_encode($result));
+		file_put_contents("/tmp/authwave-radial-tooltip.png", $this->getSession()->getScreenshot());
+	}
+
+	#[Then('moving across the radial rings should keep every ring visible')]
+	public function movingAcrossRadialRings():void {
+		$this->getSession()->executeScript('(() => {
+			const chart = document.querySelector("[data-active-user-radial]");
+			const bounds = chart.getBoundingClientRect();
+			window.radialMovementResult = null;
+			let frame = 0, visible = true;
+			let rings;
+			const sample = () => {
+				const radius = bounds.width * [.25, .33, .41][Math.floor(frame / 40)];
+				const angle = .15 + (frame % 40) / 40 * 2.7;
+				const x = bounds.left + bounds.width / 2 + radius * Math.sin(angle);
+				const y = bounds.top + bounds.height / 2 - radius * Math.cos(angle);
+				document.elementFromPoint(x, y).dispatchEvent(new MouseEvent("mousemove", {bubbles:true, view:window, clientX:x, clientY:y}));
+				for(const path of rings) {
+					const style = getComputedStyle(path);
+					visible = visible && Number(style.opacity) * Number(style.fillOpacity) > .9 && style.visibility !== "hidden";
+				}
+				if(++frame < 120) { requestAnimationFrame(sample); return; }
+				window.radialMovementResult = {visible, frames:frame, rings:rings.length};
+			};
+			chart.dispatchEvent(new MouseEvent("mousemove", {bubbles:true, view:window, clientX:bounds.left + bounds.width / 2, clientY:bounds.top + bounds.height / 2}));
+			setTimeout(() => {
+				rings = [...chart.querySelectorAll("svg path[fill]")].filter(path => Number(getComputedStyle(path).fillOpacity) > .9);
+				requestAnimationFrame(sample);
+			}, 500);
+		})()');
+		$this->expect($this->getSession()->wait(5000, "window.radialMovementResult !== null"),
+			"The moving ring hover check must finish.");
+		$result = $this->getSession()->evaluateScript("window.radialMovementResult");
+		$this->expect($result["visible"] && $result["rings"] === 3,
+			"All three rings must stay visible while moving across them: " . json_encode($result));
+	}
+
+	#[When('I compare active users over :label')]
+	public function chooseActiveUserPeriod(string $label):void {
+		$this->getSession()->executeScript('window.activeUserPeriodUpdated = false; document.addEventListener("flux:after-render", () => window.activeUserPeriodUpdated = true, {once:true})');
+		$this->getSession()->getPage()->selectFieldOption("Comparison period", $label);
+		$this->expect($this->getSession()->wait(5000, "window.activeUserPeriodUpdated === true"),
+			"Changing the comparison period must refresh both charts through Flux.");
+	}
+
+	#[Then('the active-user chart should contain :points points')]
+	public function activeUserChartPoints(int $points):void {
+		$this->expect($this->getSession()->wait(5000,
+			'JSON.parse(document.querySelector("[data-active-user-charts]").dataset.chart).labels.length === ' . $points
+			. ' && document.querySelectorAll("[data-active-user-charts] svg").length === 2'),
+			"All three periods must have matching data point counts.");
+	}
+
+	#[Given('the application session history is empty')]
+	public function clearActiveUserHistory():void {
+		$database = new PDO("sqlite:" . getenv("BEHAT_DATABASE"));
+		$database->exec("delete from UserSession where userId in (select u.id from User u inner join ApplicationDeployment d on d.id=u.applicationDeploymentId where d.applicationId='managed')");
 	}
 
 	#[Then("the dashboard should fit narrow and wide screens")]

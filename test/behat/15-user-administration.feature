@@ -4,9 +4,8 @@ Feature: Administrators manage real deployment users
     And I sign in as the fixture administrator
     When I go to "/admin/users/"
 
-  Scenario: User search and login failures are scoped to the selected application
-    Then I should see "bo•@ex••••••••••" in the "#login-failures" element
-    And I should not see "al•••@ex••••••••••" in the "#login-failures" element
+  Scenario: User search is scoped to the selected application
+    Then I should not see "Latest login failures"
     And I should not see "private@example.test"
     And I should see "al•••@ex••••••••••" in the "#all-users" element
     When I search users for "b*b@*.test"
