@@ -287,6 +287,42 @@ readonly class ApplicationRepository {
 		return $this->getById($id) ?? throw new HttpNotFound();
 	}
 
+	/** Uses stateless utility/framework APIs.
+	* @SuppressWarnings("PHPMD.StaticAccess")
+	*/
+	public function saveBranding(User $actor, string $applicationId, ?string $colour,
+		string $theme = "Authwave", string $css = ""):void {
+		if(($colour !== null && !preg_match('/^#[0-9a-f]{6}$/iD', $colour))
+		|| !in_array($theme, ["Authwave", "GitHub", "Teams", "Custom"], true)
+		|| strlen($css) > 32768 || str_contains($css, "<")) {
+			throw new InvalidArgumentException(
+				"Choose a valid hex colour, theme and CSS (up to 32 KB, without HTML).");
+		}
+		$this->transaction(function()use($actor, $applicationId, $colour, $theme, $css):void {
+			$application = $this->get($actor, $applicationId);
+			$queries = $this->database->queryCollection("application_theme");
+			$queries->delete("delete", ["applicationId" => $applicationId]);
+			if($colour !== null) {
+				foreach(["light", "dark"] as $scheme) {
+					$colours = [];
+					foreach($application->getThemes() as $existing) {
+						if($existing->colourScheme === $scheme) {
+							$colours = $existing->colours;
+						}
+					}
+					$colours = array_replace($colours, ["primary" => $colour,
+						"uiTheme" => $theme, "cssOverrides" => $css,
+						"buttonPrimaryText" => ApplicationTheme::contrastingText($colour)]);
+					$queries->insert("create", ["applicationId" => $applicationId,
+						"colourScheme" => $scheme, "colours" => json_encode($colours, JSON_THROW_ON_ERROR)]);
+				}
+			}
+			$this->audit->create(Action::APPLICATION_UPDATED,
+				["applicationId" => $applicationId, "setting" => "branding", "reset" => $colour === null],
+				$actor);
+		});
+	}
+
 	/** @return list<ApplicationDeployment> */
 	public function deployments(User $actor, string $identifier):array {
 		$application = $this->get($actor, $identifier);
@@ -493,6 +529,33 @@ readonly class ApplicationRepository {
 		}
 
 		throw new InvalidArgumentException("Choose a deployment assigned to this application.");
+	}
+
+	/** Uses stateless utility/framework APIs.
+	* @SuppressWarnings("PHPMD.StaticAccess")
+	*/
+	public function hasCustomisation(User $administrator):bool {
+		foreach($this->allFor($administrator) as $managed) {
+			$application = $this->getById($managed->identifier);
+			if($application === null) {
+				continue;
+			}
+			foreach($application->getThemes() as $theme) {
+				if(array_filter($theme->colours)) {
+					return true;
+				}
+			}
+			if(ApplicationLogo::getPath($application) !== null
+			|| ApplicationLogo::getPath($application, "logo_dark") !== null) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public function hasProductionDeployment(User $administrator):bool {
+		return $this->database->queryCollection("admin_deployment")
+			->fetchInt("hasProductionDeployment", $administrator->id) > 0;
 	}
 
 	public function hasConnectedApplication(User $administrator):bool {

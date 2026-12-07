@@ -1,4 +1,4 @@
-<section class="settings-panel stack" data-flux="update">
+<section class="settings-panel stack" data-flux="update" data-bind:data-created-deployment="createdDeployment">
 	<h2>Deployments</h2>
 	<p role="status" hidden data-bind:hidden="?!success" data-bind:text="success"></p>
 	<p data-bind:hidden="?hasDeployments">No deployments are assigned to this application yet.</p>

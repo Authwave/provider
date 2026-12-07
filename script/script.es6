@@ -14,3 +14,5 @@ import "./component/admin-chart.es6";
 
 import "./ui/email-template.es6";
 import "./component/active-user-chart.es6";
+import "./ui/customisation.es6";
+import "./ui/application-deployments.es6";

@@ -352,19 +352,6 @@ body.dir--admin {
 		> footer { margin-block-start: auto; }
 	}
 
-	.panel-heading {
-		padding: var(--theme-panel-heading-padding-block, var(--theme-space-4)) var(--theme-table-padding-inline);
-		background: var(--theme-nav-current-background);
-		border-start-start-radius: var(--theme-surface-radius);
-		border-start-end-radius: var(--theme-surface-radius);
-		border-block-end: var(--theme-divider-width, var(--theme-border-width)) solid var(--theme-color-border);
-
-		h2 {
-			margin: 0;
-			font-size: var(--theme-label-size, inherit);
-		}
-	}
-
 	.panel-body {
 		padding: var(--theme-panel-body-padding-block, var(--theme-space-4)) var(--theme-table-padding-inline);
 	}

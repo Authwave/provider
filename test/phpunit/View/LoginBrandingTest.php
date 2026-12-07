@@ -31,6 +31,18 @@ class LoginBrandingTest extends TestCase {
 		self::assertSame($badge, $bindings["nonProduction"]);
 	}
 
+	public function testApply_includesSavedColourAndCustomCss():void {
+		$css = ".auth-heading h1 { letter-spacing: 2px; }";
+		$theme = new \Authwave\Model\ApplicationTheme("light", ["primary" => "#1570EF", "cssOverrides" => $css], "app");
+		$application = new Application("app", "My app", null, themes: [$theme]);
+		$deployment = new ApplicationDeployment("deployment", $application, "Production", "secret", "client.test", "/");
+		$document = new HTMLDocument();
+		(new LoginBranding())->apply($document, $this->createStub(Binder::class), $deployment);
+		$style = $document->querySelector("#application-theme")->textContent;
+		self::assertStringContainsString("--theme-color-primary: #1570EF", $style);
+		self::assertStringContainsString($css, $style);
+	}
+
 	public static function productionSelections():iterable {
 		yield "production" => ["deployment", "Production", false];
 		yield "development" => ["other-deployment", "Development", true];

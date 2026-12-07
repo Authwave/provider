@@ -11,6 +11,138 @@ use Behat\Mink\Exception\ExpectationException;
 require_once dirname(__DIR__) . "/database/DatabaseState.php";
 
 class FeatureContext extends MinkContext {
+	#[Then('the preview button should contrast with bright and dark brand colours in both modes')]
+	public function contrastingPreviewButton():void {
+		foreach(["light", "dark"] as $mode) {
+			foreach(["#FFFF00" => "rgb(0, 0, 0)", "#FFFFFF" => "rgb(0, 0, 0)",
+				"#000080" => "rgb(255, 255, 255)"] as $colour => $expected) {
+				$this->getSession()->executeScript('(() => {
+					const editor = document.querySelector("[data-branding-editor]");
+					editor.querySelectorAll("[name=previewMode]")[' . ($mode === "dark" ? 1 : 0) . '].click();
+					const input = editor.querySelector("[name=brandColour]");
+					input.value = ' . json_encode($colour) . ';
+					input.dispatchEvent(new Event("input", {bubbles:true}));
+				})()');
+				$this->expect($this->getSession()->wait(5000, '(() => {
+					const frame = document.querySelector("[data-login-preview]");
+					const button = frame.contentDocument?.querySelector("button.primary");
+					return button && frame.srcdoc.includes(' . json_encode($colour) . ')
+						&& frame.contentWindow.getComputedStyle(button).color === ' . json_encode($expected) . ';
+				})()'), "Button text must contrast against " . $colour . " in " . $mode . " mode.");
+			}
+		}
+	}
+
+	#[Then('the customisation setup step should be :state')]
+	public function customisationSetupStep(string $state):void {
+		$this->namedSetupStep("Customise your deployment", $state);
+	}
+
+	#[Then('the setup step :title should be :state')]
+	public function namedSetupStep(string $title, string $state):void {
+		$items = $this->getSession()->getPage()->findAll("css", "#account-setup .checklist li");
+		foreach($items as $item) {
+			if(trim($item->find("css", "span")->getHtml()) === $title) {
+				$this->expect(($item->getAttribute("data-complete") === "1") === ($state === "checked"),
+					"The setup step " . $title . " must be " . $state);
+				return;
+			}
+		}
+		$this->expect(false, "The setup step " . $title . " is missing.");
+	}
+
+	#[Then('the open deployment summary should be in view')]
+	public function openDeploymentInView():void {
+		$this->expect($this->getSession()->evaluateScript('(() => {
+			const summary = document.querySelector("application-deployments details[open] > summary");
+			const bounds = summary.getBoundingClientRect();
+			return bounds.top >= 0 && bounds.bottom <= innerHeight;
+		})()'), "The newly created deployment summary should be visible after redirecting.");
+	}
+
+	#[When('I upload light and dark login logos')]
+	public function uploadLoginLogos():void {
+		$path = "/tmp/authwave-test-logo.png";
+		file_put_contents($path, base64_decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1kAAAAASUVORK5CYII="));
+		$this->getSession()->getPage()->attachFileToField("Logo", $path);
+		$this->getSession()->getPage()->attachFileToField("Dark mode logo", $path);
+		$this->expect($this->getSession()->wait(5000, 'document.querySelector("[data-login-preview]").srcdoc.includes("blob:")'), "Uploaded logos must update the preview before saving.");
+	}
+
+	#[Then('both uploaded login logos should be saved')]
+	public function savedLoginLogos():void {
+		$this->expect(count(glob("data/upload/managed/logo.*")) === 1 && count(glob("data/upload/managed/logo_dark.*")) === 1,
+			"Both logo variants must be saved.");
+	}
+
+	#[When('I delete the dark login logo')]
+	public function deleteDarkLoginLogo():void {
+		$this->getSession()->getPage()->pressButton("Delete dark logo");
+	}
+
+	#[Then('only the light login logo should be saved')]
+	public function savedLightLoginLogo():void {
+		$this->expect(count(glob("data/upload/managed/logo.*")) === 1 && count(glob("data/upload/managed/logo_dark.*")) === 0,
+			"Deleting the dark logo must keep the main logo.");
+	}
+
+	#[Then('no uploaded login logos should remain')]
+	public function noLoginLogos():void {
+		$this->expect(count(glob("data/upload/managed/logo*.*")) === 0, "Reset must remove both logos.");
+	}
+
+	#[When('I edit the login CSS to :css')]
+	public function editLoginCss(string $css):void {
+		$this->getSession()->executeScript('document.querySelector("[data-css-editor]").open = true');
+		$this->getSession()->getPage()->fillField("Custom CSS", $css);
+	}
+
+	#[Then('the selected application should have saved login branding')]
+	public function savedLoginBranding():void {
+		$database = new PDO("sqlite:" . getenv("BEHAT_DATABASE"));
+		$rows = $database->query("select colours from ApplicationTheme where applicationId = 'managed' order by colourScheme")->fetchAll(PDO::FETCH_COLUMN);
+		$this->expect(count($rows) === 2, "Both colour modes must be saved for the selected application.");
+		foreach($rows as $row) {
+			$settings = json_decode($row, true);
+			$this->expect($settings["primary"] === "#1570EF" && str_contains($settings["cssOverrides"], "letter-spacing"), "Colour and CSS must be stored.");
+		}
+	}
+
+	#[Then('the selected application should have no saved login branding')]
+	public function resetLoginBranding():void {
+		$database = new PDO("sqlite:" . getenv("BEHAT_DATABASE"));
+		$this->expect((int)$database->query("select count(*) from ApplicationTheme where applicationId = 'managed'")->fetchColumn() === 0,
+			"Reset must remove saved themes.");
+	}
+
+	#[Then('the customisation editor should preview colour, logos and both colour modes')]
+	public function loginBrandingPreview():void {
+		$this->expect($this->getSession()->wait(5000, 'document.querySelector("[data-login-preview]")?.srcdoc.includes("Log in to")'), "The preview must render.");
+		$this->getSession()->executeScript('document.getElementsByName("colourPreset")[2].click(); document.getElementsByName("previewMode")[1].click()');
+		$this->expect($this->getSession()->wait(5000, '(() => { const html = document.querySelector("[data-login-preview]").srcdoc; return new DOMParser().parseFromString(html, "text/html").documentElement.dataset.colorScheme === "dark" && html.includes("#1570EF"); })()'), "Colour and dark mode must update the isolated preview.");
+		$this->expect($this->getSession()->evaluateScript('document.querySelector("[data-login-preview]").getAttribute("sandbox") === "allow-same-origin"'), "Preview scripts must remain disabled.");
+		$this->getSession()->executeScript('document.getElementsByName("previewMode")[0].click()');
+		$this->expect($this->getSession()->wait(5000, 'new DOMParser().parseFromString(document.querySelector("[data-login-preview]").srcdoc, "text/html").documentElement.dataset.colorScheme === "light"'), "Light mode must update the preview.");
+	}
+
+	#[Then('the customisation editor should fit narrow and wide screens')]
+	public function loginBrandingLayout():void {
+		foreach([1440, 390, 280] as $width) {
+			$this->getSession()->resizeWindow($width, 1000);
+			$this->expect($this->getSession()->evaluateScript('(() => {
+				const controls = document.querySelector(".branding-controls").getBoundingClientRect();
+				const preview = document.querySelector(".branding-preview").getBoundingClientRect();
+				return document.documentElement.scrollWidth <= innerWidth && (innerWidth >= 1200 ? preview.left >= controls.right : preview.top >= controls.bottom);
+			})()'), "Controls and preview must fit at " . $width . "px.");
+			$this->expect($this->getSession()->wait(5000, '(() => {
+				const frame = document.querySelector("[data-login-preview]");
+				return frame.contentDocument?.scrollingElement.scrollHeight <= frame.clientHeight + 1;
+			})()'), "The preview must fit its login content without scrolling at " . $width . "px.");
+			if($width === 1440) file_put_contents("/tmp/authwave-customisation-wide.png", $this->getSession()->getScreenshot());
+		}
+		file_put_contents("/tmp/authwave-customisation-narrow.png", $this->getSession()->getScreenshot());
+	}
+
 	#[Then('the security panels should follow the section order and stack on mobile')]
 	public function securityPanelLayout():void {
 		foreach([1440, 390, 375, 280] as $width) {

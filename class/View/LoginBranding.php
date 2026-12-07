@@ -25,6 +25,10 @@ readonly class LoginBranding {
 				$css[] = $rule;
 			}
 		}
+		$customCss = $application->getThemes()[0]->colours["cssOverrides"] ?? "";
+		if(is_string($customCss) && $customCss !== "" && !str_contains($customCss, "<")) {
+			$css[] = $customCss;
+		}
 		if ($css) {
 			$style = $document->createElement("style");
 			$style->id = "application-theme";

@@ -57,6 +57,7 @@ Feature: Application-specific settings and deployments
     And I save deployment "Create a deployment"
     Then I should see "Deployment saved."
     And there should be 2 deployment expanders
+    And only deployment "Development" should be open
     And deployment "Development" should have a saved read-only ID and API key
     And action "DEPLOYMENT_CREATED" should be audited for the fixture administrator
     And the production deployment select should have 2 options

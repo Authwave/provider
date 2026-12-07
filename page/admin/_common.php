@@ -1,6 +1,5 @@
 <?php
 use Authwave\Admin\Onboarding\AdminArea;
-use Authwave\Admin\Application\ApplicationCatalogue;
 use GT\DomTemplate\Binder;
 use GT\Http\Response;
 use GT\Http\Uri;
@@ -17,7 +16,7 @@ function go(
 	$binder->bindKeyValue("title", "User Administration");
 }
 
-function go_after(Binder $binder, Uri $uri, ApplicationCatalogue $applications,
+function go_after(Binder $binder, Uri $uri,
 	HTMLDocument $document, Sudo $sudo, AdminArea $area, Response $response):void {
 	// Sensitive values must be removed before the document can leave the server.
 	$sudo->apply($document, $area->administrator(), $uri);
@@ -32,5 +31,4 @@ function go_after(Binder $binder, Uri $uri, ApplicationCatalogue $applications,
 
 	$title = $page === "admin" ? "Dashboard" : ucfirst($page);
 	$binder->bindKeyValue("title", "$title - Administration");
-	$binder->bindKeyValue("scopeLabel", $applications->selected()?->name ?? "No applications");
 }

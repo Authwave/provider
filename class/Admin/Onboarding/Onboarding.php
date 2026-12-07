@@ -10,6 +10,8 @@ readonly class Onboarding {
 		private bool $hasVerifiedDomain = false,
 		private bool $hasConnectedApplication = false,
 		private bool $hasClientLogin = false,
+		private bool $hasCustomisation = false,
+		private bool $hasProductionDeployment = false,
 	) {
 		if($applicationCount < 0) {
 			throw new InvalidArgumentException("Application count cannot be negative.");
@@ -41,19 +43,17 @@ readonly class Onboarding {
 	}
 
 	public function completedCount():int {
-		if($this->needsApplication()) {
-			return 1;
-		}
+		return count(array_filter($this->completedSteps()));
+	}
 
-		if(!$this->hasVerifiedDomain) {
-			return 2;
-		}
-
-		if(!$this->hasConnectedApplication) {
-			return 3;
-		}
-
-		return $this->hasClientLogin ? 5 : 4;
+	/** @return list<bool> */
+	private function completedSteps():array {
+		$application = !$this->needsApplication();
+		$verified = $application && $this->hasVerifiedDomain;
+		$connected = $verified && $this->hasConnectedApplication;
+		return [true, $application, $verified, $connected,
+			$connected && $this->hasClientLogin, $application && $this->hasCustomisation,
+			$application && $this->hasProductionDeployment];
 	}
 
 	/** @return iterable<SetupStep> */
@@ -68,13 +68,15 @@ readonly class Onboarding {
 			"Enable production mode",
 		];
 
+		$completed = $this->completedSteps();
+		$current = array_search(false, $completed, true);
 		foreach($titles as $index => $title) {
 			$number = $index + 1;
 			yield new SetupStep(
 				$number,
 				$title,
-				$number <= $this->completedCount(),
-				$number === $this->completedCount() + 1,
+				$completed[$index],
+				$index === $current,
 			);
 		}
 	}

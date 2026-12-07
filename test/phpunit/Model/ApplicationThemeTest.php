@@ -28,6 +28,18 @@ class ApplicationThemeTest extends TestCase {
 		self::assertSame("", $sut->toCss());
 	}
 
+	#[\PHPUnit\Framework\Attributes\DataProvider("contrastColours")]
+	public function testContrastingText(string $background, string $expected):void {
+		self::assertSame($expected, ApplicationTheme::contrastingText($background));
+	}
+
+	public static function contrastColours():iterable {
+		yield ["#FFFF00", "#000000"];
+		yield ["#FFFFFF", "#000000"];
+		yield ["#000080", "#FFFFFF"];
+		yield ["#000000", "#FFFFFF"];
+	}
+
 	public static function invalidJson():iterable {
 		foreach(['{', 'null', '42', '"#fff"', '[]', '["#fff"]', '{}'] as $json) {
 			yield [$json];

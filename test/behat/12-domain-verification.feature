@@ -44,9 +44,13 @@ Feature: Deployment domain verification
     When I select "Development" from "Production deployment"
     And I press "Save application settings"
     Then deployment "Development" should have a "Production" badge
+    And the setup step "Enable production mode" should be "checked"
+    And the account setup should show 3 of 7 complete
     When I select "None" from "Production deployment"
     And I press "Save application settings"
     Then deployment "Development" should not have a "Production" badge
+    And the setup step "Enable production mode" should be "unchecked"
+    And the account setup should show 2 of 7 complete
 
   Scenario: Domain checks are repeatable and stop when leaving the page
     When I complete the "Development" deployment form:
@@ -85,6 +89,8 @@ Feature: Deployment domain verification
     And I select "Development" from "Production deployment"
     And I press "Save application settings"
     Then deployment "Development" should have a "Production" badge
+    And the setup step "Enable production mode" should be "checked"
+    And the account setup should show 3 of 7 complete
     When I go to "/admin/security/?application=managed"
     Then the security grade should be "B"
     And I should see "The production deployment's domain is verified."

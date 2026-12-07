@@ -18,3 +18,23 @@ Feature: Responsive application settings and exclusive deployment disclosures
     Then only deployment "Development" should be open
     When I close deployment "Development"
     Then there should be no open deployment disclosures
+
+  Scenario: Creating a deployment opens its details after the redirect
+    When I complete the "Create a deployment" deployment form:
+      | Deployment name   | Zebra                    |
+      | Authwave host     | zebra.example.test       |
+      | Client URL        | https://www.example.test |
+      | Client login path | /login/                  |
+    And I save deployment "Create a deployment"
+    Then only deployment "Zebra" should be open
+    And the open deployment summary should be in view
+    When I reload the page
+    Then only deployment "Zebra" should be open
+    When I complete the "Create a deployment" deployment form:
+      | Deployment name   | Aardvark                 |
+      | Authwave host     | aardvark.example.test    |
+      | Client URL        | https://www.example.test |
+      | Client login path | /login/                  |
+    And I save deployment "Create a deployment"
+    Then only deployment "Aardvark" should be open
+    And the open deployment summary should be in view

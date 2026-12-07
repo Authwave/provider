@@ -74,7 +74,9 @@ class AdminArea {
 			$this->onboarding = new Onboarding($this->applications->countFor($this->administrator()),
 				$this->applications->hasVerifiedDomain($this->administrator()),
 				$this->applications->hasConnectedApplication($this->administrator()),
-				$this->applications->hasClientLogin($this->administrator()));
+				$this->applications->hasClientLogin($this->administrator()),
+				$this->applications->hasCustomisation($this->administrator()),
+				$this->applications->hasProductionDeployment($this->administrator()));
 		}
 
 		return $this->onboarding;

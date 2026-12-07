@@ -59,6 +59,20 @@ readonly class ApplicationTheme {
 		$colours = json_decode($json, true);
 		return new self($colourScheme, is_array($colours) ? $colours : [], $applicationId);
 	}
+	/** Choose the black or white text with the higher contrast against a six-digit hex colour. */
+	public static function contrastingText(string $hex):string {
+		if(!preg_match('/^#[0-9a-f]{6}$/iD', $hex)) {
+			throw new InvalidArgumentException("Choose a six-digit hex colour.");
+		}
+		$channels = [];
+		foreach(str_split(substr($hex, 1), 2) as $channel) {
+			$value = hexdec($channel) / 255;
+			$channels[] = $value <= .04045 ? $value / 12.92 : (($value + .055) / 1.055) ** 2.4;
+		}
+		$luminance = $channels[0] * .2126 + $channels[1] * .7152 + $channels[2] * .0722;
+		return ($luminance + .05) / .05 >= 1.05 / ($luminance + .05) ? "#000000" : "#FFFFFF";
+	}
+
 	public function toCss(): string {
 		$declarations = [];
 		foreach (self::COLOUR_PROPERTIES as $key => $property) {

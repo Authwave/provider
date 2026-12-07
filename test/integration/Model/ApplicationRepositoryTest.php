@@ -255,6 +255,71 @@ class ApplicationRepositoryTest extends TestCase {
 			new Application("provider", "Provider", "sender@example.test"), "Provider", "secret", "app.test", "/"), "owner@example.test");
 	}
 
+	public function testSaveBranding_preservesOtherColoursAndScopesReset():void {
+		$this->database->executeSql("insert into ApplicationTheme values ('mine','dark',?)", [json_encode(["pageBackground" => "#111111"])]);
+		$this->database->executeSql("insert into ApplicationTheme values ('foreign','light',?)", [json_encode(["primary" => "#ffffff"])]);
+		$this->store->saveBranding($this->actor, "mine", "#1570EF", "Custom", ".auth-heading { color: red; }");
+		$themes = $this->store->get($this->actor, "mine")->getThemes();
+		self::assertCount(2, $themes);
+		self::assertSame("#1570EF", $themes[0]->colours["primary"]);
+		self::assertSame("Custom", $themes[0]->colours["uiTheme"]);
+		self::assertSame(\Authwave\Model\ApplicationTheme::contrastingText("#1570EF"),
+			$themes[0]->colours["buttonPrimaryText"]);
+		self::assertSame("#111111", $themes[1]->colours["pageBackground"]);
+		$this->store->saveBranding($this->actor, "mine", null);
+		self::assertSame([], $this->store->get($this->actor, "mine")->getThemes());
+		self::assertSame("#ffffff", $this->store->getById("foreign")->getThemes()[0]->colours["primary"]);
+	}
+
+	public function testSaveBranding_rejectsAnotherAdministratorsApplication():void {
+		$this->expectException(HttpNotFound::class);
+		$this->store->saveBranding($this->actor, "foreign", "#1570EF");
+	}
+
+	public function testSaveBranding_rejectsHtmlInCss():void {
+		$this->expectException(\InvalidArgumentException::class);
+		$this->store->saveBranding($this->actor, "mine", "#1570EF", "Custom", "</style><script>alert(1)</script>");
+	}
+
+	public function testHasCustomisationUsesOwnedSavedBrandingAndReset():void {
+		self::assertFalse($this->store->hasCustomisation($this->actor));
+		$this->database->executeSql("insert into ApplicationTheme values ('foreign','light',?)",
+			[json_encode(["primary" => "#ffffff"])]);
+		self::assertFalse($this->store->hasCustomisation($this->actor));
+		$this->store->saveBranding($this->actor, "mine", "#1570EF");
+		self::assertTrue($this->store->hasCustomisation($this->actor));
+		$this->store->saveBranding($this->actor, "mine", null);
+		self::assertFalse($this->store->hasCustomisation($this->actor));
+	}
+
+	public function testHasCustomisationDetectsALogoWithoutThemeSettings():void {
+		$id = "branding-test-" . bin2hex(random_bytes(8));
+		$this->database->executeSql("insert into Application(id,name) values (?, 'Logo test')", [$id]);
+		$this->database->executeSql("insert into UserAdmin values ('owner',?)", [$id]);
+		$directory = "data/upload/$id";
+		mkdir($directory, 0775, true);
+		try {
+			file_put_contents("$directory/logo_dark.png", "logo fixture");
+			self::assertTrue($this->store->hasCustomisation($this->actor));
+			unlink("$directory/logo_dark.png");
+			self::assertFalse($this->store->hasCustomisation($this->actor));
+		}
+		finally {
+			if(is_file("$directory/logo_dark.png")) unlink("$directory/logo_dark.png");
+			rmdir($directory);
+		}
+	}
+
+	public function testProductionSetupUsesOwnedSelectionAndClearsWhenUnassigned():void {
+		$this->database->executeSql("insert into ApplicationDeployment(id,applicationId,title,secret,providerHost,clientHost,clientLoginPath) values ('my-production','mine','Development','secret','localhost:9090','https://client.test','/'), ('other-production','foreign','Production','secret','login.test','https://other.test','/')");
+		$this->database->executeSql("update Application set productionApplicationDeploymentId='other-production' where id='foreign'");
+		self::assertFalse($this->store->hasProductionDeployment($this->actor));
+		$this->database->executeSql("update Application set productionApplicationDeploymentId='my-production' where id='mine'");
+		self::assertTrue($this->store->hasProductionDeployment($this->actor));
+		$this->database->executeSql("update Application set productionApplicationDeploymentId=null where id='mine'");
+		self::assertFalse($this->store->hasProductionDeployment($this->actor));
+	}
+
 	public function testDnsCommandsRunInlineAndPreserveSharedHostnames():void {
 		$commands = [];
 		$nsd = new \Authwave\Dns\Nsd("/nsd", function(array $command)use(&$commands):array {

@@ -11,7 +11,6 @@ Feature: Administration without prototype behaviour
 
     Examples:
       | path                   |
-      | /admin/customisation/  |
       | /admin/organisation/   |
       | /admin/billing/        |
 

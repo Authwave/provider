@@ -26,6 +26,7 @@ body.dir--login {
 		.logo {
 			display: block;
 			filter: var(--theme-brand-filter, grayscale(1));
+			&:not([src="/asset/default-logo.svg"]) { filter: none; }
 			inline-size: var(--authwave-size-login-logo);
 			max-inline-size: 100%;
 			block-size: auto;

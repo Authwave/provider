@@ -99,6 +99,42 @@ class OnboardingTest extends TestCase {
 		self::assertSame($expected >= 5, $steps[4]->complete);
 	}
 
+	public function testCustomisationCompletesIndependentlyOfEarlierMilestones():void {
+		$sut = new Onboarding(1, hasCustomisation: true);
+		$steps = iterator_to_array($sut->steps());
+		self::assertSame(3, $sut->completedCount());
+		self::assertTrue($steps[5]->complete);
+		self::assertFalse($steps[2]->complete);
+		self::assertTrue($steps[2]->current);
+		self::assertFalse($steps[5]->current);
+	}
+
+	public function testCustomisationAdvancesCompletedAccountToProductionStep():void {
+		$sut = new Onboarding(1, true, true, true, true);
+		$steps = iterator_to_array($sut->steps());
+		self::assertSame(6, $sut->completedCount());
+		self::assertTrue($steps[5]->complete);
+		self::assertTrue($steps[6]->current);
+	}
+
+	public function testProductionSelectionCompletesIndependentlyOfEarlierSteps():void {
+		$sut = new Onboarding(1, hasProductionDeployment: true);
+		$steps = iterator_to_array($sut->steps());
+		self::assertSame(3, $sut->completedCount());
+		self::assertTrue($steps[6]->complete);
+		self::assertFalse($steps[2]->complete);
+		self::assertTrue($steps[2]->current);
+	}
+
+	public function testAllStepsCanBeCompleted():void {
+		$sut = new Onboarding(1, true, true, true, true, true);
+		self::assertSame(7, $sut->completedCount());
+		foreach($sut->steps() as $step) {
+			self::assertTrue($step->complete);
+			self::assertFalse($step->current);
+		}
+	}
+
 	public static function clientProgress():iterable {
 		yield [false, false, 3];
 		yield [false, true, 3];

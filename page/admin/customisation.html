@@ -1,40 +1,58 @@
 <main data-flux="update-link" id="main-content" class="stack">
 	<admin-header />
-	<header class="stack compact">
-		<h1>Customisation</h1>
-		<p data-bind:text="scopeLabel">No applications</p>
-	</header>
-	<p class="notice" role="note">This screen is not connected yet. Its controls are unavailable.</p>
-	<section class="settings-panel stack">
-		<h2>Visual customisation</h2>
-		<p>—</p>
-		<p>The provider admin theme stays unchanged. These settings describe your login screens and authentication emails.</p>
-		<form method="post" class="form-fields stack compact">
-
-			<label><span>Light logo URL</span><input type="text" name="logoUrl"  disabled /></label>
-			<label><span>Dark logo URL</span><input type="text" name="darkLogoUrl"  disabled /></label>
-			<label><span>Primary colour</span><input type="color" name="primaryColour"  disabled /></label>
-			<label><span>Secondary colour</span><input type="color" name="secondaryColour"  disabled /></label>
-			<label><span>CSS overrides</span><textarea name="cssOverrides" rows="8" placeholder=".auth-heading { ... }" disabled></textarea></label>
-			<div class="actions">
-				<button type="submit" class="primary" disabled>Save settings</button>
-			</div>
-		</form>
-		<details class="settings-disclosure">
-			<summary>Preview colours</summary>
-			<div class="settings-content">
-				<div class="theme-preview">
-					<span>Primary colour</span>
-					<span>Secondary colour</span>
+	<header class="stack compact"><h1>Customisation</h1></header>
+	<p role="status" hidden data-bind:hidden="?!brandingMessage" data-bind:text="brandingMessage"></p>
+	<div class="branding-layout" data-branding-editor data-bind:data-name="brandName">
+		<form method="post" enctype="multipart/form-data" class="stack branding-controls" data-branding-form>
+			<section class="settings-panel stack">
+				<h2>Brand logo</h2>
+				<p class="muted">PNG, JPG, GIF, WebP or AVIF, up to 2 MB.</p>
+				<div class="branding-logo-fields">
+					<div class="stack compact" data-logo-field="brandLogo">
+						<label><span>Logo</span><input type="file" name="brandLogo" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" /></label>
+						<div class="branding-logo-image"><img alt="Uploaded brand logo" data-bind:src="brandLogo" data-logo-image /></div>
+						<input type="hidden" name="delete_brandLogo" value="" />
+						<button type="button" class="branding-delete" data-delete-logo>Delete logo</button>
+					</div>
+					<div class="stack compact" data-logo-field="brandDarkLogo">
+						<label><span>Dark mode logo</span><input type="file" name="brandDarkLogo" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" /></label>
+						<div class="branding-logo-image dark"><img alt="Uploaded dark mode logo" data-bind:src="brandDarkLogo" data-logo-image /></div>
+						<input type="hidden" name="delete_brandDarkLogo" value="" />
+						<button type="button" class="branding-delete" data-delete-logo>Delete dark logo</button>
+					</div>
 				</div>
-				<p>Preview reflects the saved colours.</p>
-			</div>
-		</details>
-	</section>
-	<section class="settings-panel stack">
-		<h2>Application overrides</h2>
-		<ul class="record-list">
-
-		</ul>
-	</section>
+				<p class="muted">Dark mode uses your main logo when no alternative is set.</p>
+			</section>
+			<section class="settings-panel stack">
+				<h2>Brand colour</h2>
+				<fieldset class="branding-colours"><legend class="visually-hidden">Choose a brand colour</legend>
+					<label class="branding-swatch" style="--swatch:#57534E"><input type="radio" name="colourPreset" value="#57534E" aria-label="Grey" /><span></span></label>
+					<label class="branding-swatch" style="--swatch:#079455"><input type="radio" name="colourPreset" value="#079455" aria-label="Green" /><span></span></label>
+					<label class="branding-swatch" style="--swatch:#1570EF"><input type="radio" name="colourPreset" value="#1570EF" aria-label="Blue" /><span></span></label>
+					<label class="branding-swatch" style="--swatch:#444CE7"><input type="radio" name="colourPreset" value="#444CE7" aria-label="Indigo" /><span></span></label>
+					<label class="branding-swatch" style="--swatch:#6938EF"><input type="radio" name="colourPreset" value="#6938EF" aria-label="Violet" /><span></span></label>
+					<label class="branding-swatch" style="--swatch:#C328D1"><input type="radio" name="colourPreset" value="#C328D1" aria-label="Purple" /><span></span></label>
+					<label class="branding-swatch" style="--swatch:#DD2590"><input type="radio" name="colourPreset" value="#DD2590" aria-label="Pink" /><span></span></label>
+					<label class="branding-swatch" style="--swatch:#E04F16"><input type="radio" name="colourPreset" value="#E04F16" aria-label="Orange" /><span></span></label>
+				</fieldset>
+				<div class="branding-custom-colour"><label for="brand-colour">Custom hex</label><input type="color" aria-label="Custom colour picker" data-brand-colour-picker /><input id="brand-colour" type="text" name="brandColour" data-bind:value="brandColour" pattern="#[0-9a-fA-F]{6}" maxlength="7" spellcheck="false" required /></div>
+			</section>
+			<section class="settings-panel stack">
+				<h2>UI theme</h2>
+				<fieldset class="branding-themes"><legend class="visually-hidden">Choose a UI theme</legend>
+					<label class="branding-theme"><input type="radio" name="brandTheme" value="Authwave" data-bind:checked="?themeAuthwave" /><span class="branding-thumbnail" aria-hidden="true"><i></i><b></b><b></b><em></em></span><span>Authwave</span></label>
+					<label class="branding-theme"><input type="radio" name="brandTheme" value="GitHub" data-bind:checked="?themeGitHub" /><span class="branding-thumbnail" aria-hidden="true"><i></i><b></b><b></b><em></em></span><span>GitHub</span></label>
+					<label class="branding-theme"><input type="radio" name="brandTheme" value="Teams" data-bind:checked="?themeTeams" /><span class="branding-thumbnail" aria-hidden="true"><i></i><b></b><b></b><em></em></span><span>Teams</span></label>
+					<label class="branding-theme"><input type="radio" name="brandTheme" value="Custom" data-bind:checked="?themeCustom" /><span class="branding-thumbnail" aria-hidden="true"><i></i><b></b><b></b><em></em></span><span>Custom</span></label>
+				</fieldset>
+				<details class="settings-disclosure" data-css-editor><summary>Edit CSS</summary><div class="settings-content"><label><span>Custom CSS</span><textarea name="brandCss" rows="12" data-bind:text="brandCss" spellcheck="false" placeholder=".auth-heading h1 { font-weight: 600; }"></textarea></label><p class="muted">Applies to your login screens. The preview updates as you type.</p></div></details>
+			</section>
+			<div class="actions"><button type="submit" name="do" value="save-branding" class="primary">Save settings</button><button type="submit" name="do" value="reset-branding" class="branding-reset" formnovalidate>Reset to default</button></div>
+		</form>
+		<section class="settings-panel stack branding-preview" aria-labelledby="branding-preview-title">
+			<header class="toolbar"><h2 class="grow" id="branding-preview-title">Login preview</h2><fieldset class="branding-mode"><legend class="visually-hidden">Preview colour mode</legend><label><input type="radio" name="previewMode" value="light" checked /><span>☀ Light</span></label><label><input type="radio" name="previewMode" value="dark" /><span>☾ Dark</span></label></fieldset></header>
+			<iframe title="Login screen preview" sandbox="allow-same-origin" data-login-preview></iframe>
+			<p class="muted">Preview only. Changes apply after saving.</p>
+		</section>
+	</div>
 </main>

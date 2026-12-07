@@ -90,6 +90,9 @@ readonly class ApplicationSettingsAction {
 		}
 
 		$this->flash->setFlash("Deployment saved.", "deployment_success");
+		if(!$this->text($input, "id")) {
+			$this->flash->setFlash($saved->id, "created_deployment");
+		}
 		$response->redirect($this->url . "?deployment=" . rawurlencode($saved->id)
 			. "#deployment-" . rawurlencode($saved->id));
 	}
