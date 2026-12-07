@@ -111,3 +111,18 @@ Feature: Deployment domain verification
     Then deployment "Development" should show domain status "Domain verified"
     When I go to "/admin/security/?application=managed"
     Then the security grade should be "B"
+
+  Scenario: A new deployment reuses verification for the same Authwave hostname
+    When I open the domain verification instructions for deployment "Development"
+    And I start checking the deployment domain
+    Then deployment "Development" should show domain status "Domain verified"
+    When I complete the "Create a deployment" deployment form:
+      | Deployment name   | Shared domain            |
+      | Authwave host     | LOGIN.EXAMPLE.TEST:8443   |
+      | Client URL        | https://client.test      |
+      | Client login path | /login/                  |
+    And I save deployment "Create a deployment"
+    Then only deployment "Shared domain" should be open
+    And deployment "Shared domain" should show domain status "Domain verified"
+    When I reload the page
+    Then deployment "Shared domain" should show domain status "Domain verified"

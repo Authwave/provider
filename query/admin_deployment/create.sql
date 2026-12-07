@@ -7,10 +7,12 @@ insert into ApplicationDeployment (
 	clientLoginPath,
 	secret,
 	emailPrefix,
-	emailReplyTo
+	emailReplyTo,
+	domainVerified
 )
 
 values (
+	?,
 	?,
 	?,
 	?,

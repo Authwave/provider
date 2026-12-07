@@ -1,7 +1,7 @@
 <?php
 namespace Authwave\Model;
 
-use Authwave\Dns\{Hostname, Nsd};
+use Authwave\Dns\{Hostname, Nsd, DeploymentProvisioningFailed};
 use Authwave\Security\Action;
 use Authwave\Security\AnonUser;
 use Authwave\Security\Audit;
@@ -380,7 +380,8 @@ readonly class ApplicationRepository {
 			}
 			$oldHostname = $this->domains->hostname($before->providerHost ?? "");
 			$newHostname = $this->domains->hostname($data->providerHost);
-			$verified = $oldHostname === $newHostname && ($before->domainVerified ?? false);
+			$verified = ($oldHostname === $newHostname && ($before->domainVerified ?? false))
+				|| ($before === null && $this->hasVerifiedHostname($actor, $data->providerHost));
 			$sameConnection = $before && $before->providerHost === $data->providerHost
 				&& $before->clientHost === $data->clientHost
 				&& $before->clientLoginPath === $data->clientLoginPath;
@@ -401,7 +402,7 @@ readonly class ApplicationRepository {
 			else {
 				$query->insert("create", $deployment->id, $applicationId, $data->title,
 					$data->providerHost, $data->clientHost, $data->clientLoginPath, $deployment->secret,
-					$data->emailPrefix, $data->emailReplyTo);
+					$data->emailPrefix, $data->emailReplyTo, (int)$verified);
 			}
 
 			$this->audit->recordChange(
@@ -413,12 +414,24 @@ readonly class ApplicationRepository {
 					? ["applicationId" => $applicationId, "deploymentId" => $identifier]
 					: ["applicationId" => $applicationId],
 			);
+			if($before === null && $verified) {
+				$this->audit->recordChange(Action::DOMAIN_VERIFIED,
+					before: (object)["domainVerified" => false],
+					after: (object)["domainVerified" => true], actor: $actor,
+					context: ["deploymentId" => $deployment->id, "providerHost" => $data->providerHost,
+						"reason" => "already_verified_host"]);
+			}
 			return [$deployment, $before];
 		});
-		$this->nsd?->add($deployment->providerHost);
-		if($before && $this->domains->hostname($before->providerHost)
-		!== $this->domains->hostname($deployment->providerHost)) {
-			$this->removeDnsZone($before->providerHost);
+		try {
+			$this->nsd?->add($deployment->providerHost);
+			if($before && $this->domains->hostname($before->providerHost)
+			!== $this->domains->hostname($deployment->providerHost)) {
+				$this->removeDnsZone($before->providerHost);
+			}
+		}
+		catch(\RuntimeException $error) {
+			throw new DeploymentProvisioningFailed($deployment, $error);
 		}
 		return $deployment;
 	}
@@ -634,6 +647,22 @@ readonly class ApplicationRepository {
 			}
 		}
 
+		return false;
+	}
+
+	private function hasVerifiedHostname(User $actor, string $host):bool {
+		if($this->domains->isLocal($host)) {
+			return false;
+		}
+		$hostname = $this->domains->hostname($host);
+		$rows = $this->database->queryCollection("admin_deployment")
+			->fetchAll("getDomainsByAdministrator", $actor->id);
+		foreach($rows as $row) {
+			if($row->getBool("domainVerified")
+			&& $this->domains->hostname($row->getString("providerHost")) === $hostname) {
+				return true;
+			}
+		}
 		return false;
 	}
 

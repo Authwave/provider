@@ -320,6 +320,33 @@ class ApplicationRepositoryTest extends TestCase {
 		self::assertFalse($this->store->hasProductionDeployment($this->actor));
 	}
 
+	#[\PHPUnit\Framework\Attributes\DataProvider("dnsFailureSaves")]
+	public function testDnsPermissionFailureDoesNotLoseTheCommittedDeployment(bool $existing):void {
+		$before = $existing ? $this->store->saveDeployment($this->actor, "mine", null,
+			$this->data("Before", "login.example.com")) : null;
+		$nsd = new \Authwave\Dns\Nsd("/nsd", fn(array $command):array
+			=> [1, "sudo: a password is required"]);
+		$store = new ApplicationRepository($this->database,
+			new Audit($this->database->queryCollection("audit")), new \Authwave\Security\DomainVerification(), $nsd);
+		try {
+			$store->saveDeployment($this->actor, "mine", $before?->id,
+				$this->data("Saved", "login.example.com"));
+			self::fail("The DNS provisioning failure must remain visible to the caller.");
+		}
+		catch(\Authwave\Dns\DeploymentProvisioningFailed $error) {
+			$saved = $error->deployment;
+			self::assertSame("Saved", $store->getDeploymentById($saved->id)->title);
+			self::assertStringContainsString("sudo: a password is required", $error->getMessage());
+			if($before) self::assertSame($before->id, $saved->id);
+			self::assertCount(1, $store->deployments($this->actor, "mine"));
+		}
+	}
+
+	public static function dnsFailureSaves():iterable {
+		yield "creating" => [false];
+		yield "editing" => [true];
+	}
+
 	public function testDnsCommandsRunInlineAndPreserveSharedHostnames():void {
 		$commands = [];
 		$nsd = new \Authwave\Dns\Nsd("/nsd", function(array $command)use(&$commands):array {
@@ -408,6 +435,32 @@ class ApplicationRepositoryTest extends TestCase {
 			self::assertTrue($detail->from->domainVerified);
 			self::assertFalse($detail->to->domainVerified);
 		}
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider("inheritedVerification")]
+	public function testNewDeploymentReusesAnOwnedVerifiedHostname(string $sourceHost,
+		bool $sourceVerified, bool $owned, string $newHost, bool $expected):void {
+		$this->database->executeSql("insert into ApplicationDeployment(id,applicationId,title,secret,providerHost,clientHost,clientLoginPath,domainVerified) values ('source',?,'Source','secret',?,'https://client.test','/',?)",
+			[$owned ? "mine" : "foreign", $sourceHost, (int)$sourceVerified]);
+		$created = $this->store->saveDeployment($this->actor, "mine", null,
+			$this->data("New deployment", $newHost));
+		self::assertSame($expected, $created->domainVerified);
+		self::assertSame($expected, $this->store->getDeploymentById($created->id)->domainVerified);
+		$events = iterator_to_array($this->database->executeSql("select detail from Audit where action='DOMAIN_VERIFIED'"));
+		self::assertCount($expected ? 1 : 0, $events);
+		if($expected) {
+			self::assertSame("already_verified_host", json_decode($events[0]->getString("detail"))->reason);
+		}
+	}
+
+	public static function inheritedVerification():iterable {
+		yield "same hostname" => ["login.example.test", true, true, "login.example.test", true];
+		yield "case and port" => ["login.example.test:443", true, true, "LOGIN.EXAMPLE.TEST:8443", true];
+		yield "unverified source" => ["login.example.test", false, true, "login.example.test", false];
+		yield "another administrator" => ["login.example.test", true, false, "login.example.test", false];
+		yield "different hostname" => ["login.example.test", true, true, "other.example.test", false];
+		yield "subdomain" => ["login.example.test", true, true, "sub.login.example.test", false];
+		yield "local host" => ["localhost:9090", true, true, "localhost:8080", false];
 	}
 
 	public static function domainChanges():iterable {

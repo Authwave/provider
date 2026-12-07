@@ -27,6 +27,7 @@ Feature: Responsive application settings and exclusive deployment disclosures
       | Client login path | /login/                  |
     And I save deployment "Create a deployment"
     Then only deployment "Zebra" should be open
+    And the URL should select the open deployment
     And the open deployment summary should be in view
     When I reload the page
     Then only deployment "Zebra" should be open
@@ -37,4 +38,16 @@ Feature: Responsive application settings and exclusive deployment disclosures
       | Client login path | /login/                  |
     And I save deployment "Create a deployment"
     Then only deployment "Aardvark" should be open
+    And the URL should select the open deployment
     And the open deployment summary should be in view
+
+  Scenario: Saving a deployment selects and reveals its details after the redirect
+    When I complete the "Development" deployment form:
+      | Deployment name | Updated development |
+    And I save deployment "Development"
+    Then only deployment "Updated development" should be open
+    And the URL should select the open deployment
+    And the open deployment summary should be in view
+    When I reload the page
+    Then only deployment "Updated development" should be open
+    And the URL should select the open deployment

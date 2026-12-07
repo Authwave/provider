@@ -126,7 +126,9 @@ automatically; save a deployment again to provision its current hostname.
 Hostnames are lowercased, with optional ports and trailing dots removed. IPs,
 local/test names and the reserved Authwave nameserver zones are skipped. DNS
 command failures from a running service are reported; the database change has
-already committed. Adding an existing zone accepts only the `authwave` pattern;
+already committed. The deployment form still redirects to the saved deployment
+and shows a DNS provisioning warning. Correct the helper configuration and save
+the deployment again to retry; creating a duplicate deployment is unnecessary. Adding an existing zone accepts only the `authwave` pattern;
 removing an absent zone is harmless.
 
 PHP calls `bin/authwave-dns`, which elevates itself with `sudo -n`. Add the

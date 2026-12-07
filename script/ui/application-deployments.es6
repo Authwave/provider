@@ -1,8 +1,8 @@
-function revealCreatedDeployment() {
-	for(const panel of document.querySelectorAll("application-deployments [data-created-deployment]")) {
-		const id = panel.dataset.createdDeployment;
+function revealSavedDeployment() {
+	for(const panel of document.querySelectorAll("application-deployments [data-saved-deployment]")) {
+		const id = panel.dataset.savedDeployment;
 		if(!id) continue;
-		delete panel.dataset.createdDeployment;
+		delete panel.dataset.savedDeployment;
 		const details = document.getElementById(`deployment-${id}`);
 		if(!details || !panel.contains(details)) continue;
 		details.open = true;
@@ -12,5 +12,5 @@ function revealCreatedDeployment() {
 	}
 }
 
-revealCreatedDeployment();
-document.addEventListener("flux:after-render", revealCreatedDeployment);
+revealSavedDeployment();
+document.addEventListener("flux:after-render", revealSavedDeployment);

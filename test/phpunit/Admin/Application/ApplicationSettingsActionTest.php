@@ -68,6 +68,34 @@ class ApplicationSettingsActionTest extends TestCase {
 		$sut->saveDeployment(new Input([], ["id" => "existing", "confirmDelete" => "existing", "title" => "Development", "providerHost" => "host.test", "clientHost" => "https://app.test", "clientLoginPath" => "/", "apiKey" => "attacker", "emailPrefix" => "security", "emailReplyTo" => "support@example.test"]), $this->request(), $response, $this->form());
 	}
 
+	public function testDnsFailureStillRedirectsToSavedDeploymentWithAWarning():void {
+		$store = $this->createMock(ApplicationRepository::class);
+		$application = $this->application($store);
+		$saved = new ApplicationDeployment("saved", $application, "Development", "secret",
+			"https://app.test", "/", "host.test");
+		$store->expects(self::once())->method("saveDeployment")->willThrowException(
+			new \Authwave\Dns\DeploymentProvisioningFailed($saved,
+				new \RuntimeException("DNS helper failed: sudo: a password is required")));
+		$messages = [];
+		$flash = $this->createMock(FlashSession::class);
+		$flash->expects(self::exactly(3))->method("setFlash")
+			->willReturnCallback(function(string $message, string $category)use(&$messages):void {
+				$messages[$category] = $message;
+			});
+		$response = $this->createMock(Response::class);
+		$response->expects(self::once())->method("redirect")
+			->with("/admin/applications/app/?deployment=saved#deployment-saved");
+		$sut = new ApplicationSettingsAction($store, $application, $this->createStub(User::class),
+			$flash, $this->createStub(Audit::class));
+		$sut->saveDeployment(new Input([], ["id" => "saved", "title" => "Development",
+			"providerHost" => "host.test", "clientHost" => "https://app.test", "clientLoginPath" => "/",
+			"emailPrefix" => "security", "emailReplyTo" => "support@example.test"]),
+			$this->request(), $response, $this->form());
+		self::assertStringContainsString("DNS provisioning failed", $messages["deployment_warning"]);
+		self::assertSame("saved", $messages["saved_deployment"]);
+		self::assertSame("Deployment saved.", $messages["deployment_success"]);
+	}
+
 	#[DataProvider("invalidApplications")]
 	public function testSaveApplication_badAndMissingFieldsAreRejectedAndAuditedWithoutWriting(array $body):void {
 		$store = $this->createMock(ApplicationRepository::class);

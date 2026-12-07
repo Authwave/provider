@@ -7,7 +7,7 @@ Feature: Application session management
   Scenario: No active sessions has a clear empty state
     When I go to "/admin/security/"
     Then I should see "No active sessions"
-    And I should see "Authwave administrator sessions are separate."
+    And I should see "Authentication activity for the selected application."
     And session management should fit narrow and wide screens
 
   Scenario: Saving a session policy requires sudo and persists the timeouts

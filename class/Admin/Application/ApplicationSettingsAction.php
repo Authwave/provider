@@ -3,6 +3,8 @@ namespace Authwave\Admin\Application;
 
 use Authwave\Model\{ApplicationRepository, Application, User};
 use Authwave\UI\DeletionPrompt;
+use Authwave\Dns\DeploymentProvisioningFailed;
+use GT\Logger\Log;
 use Authwave\Security\{Audit, Action};
 use Authwave\Session\FlashSession;
 use GT\Input\Input;
@@ -46,6 +48,9 @@ readonly class ApplicationSettingsAction {
 		$response->redirect($this->url);
 	}
 
+	/** Uses the framework logger for operational errors after a committed save.
+	* @SuppressWarnings("PHPMD.StaticAccess")
+	*/
 	public function saveDeployment(Input $input, Request $request, Response $response,
 		Element $form):void {
 		if(!$this->accepts($request)) {
@@ -70,6 +75,14 @@ readonly class ApplicationSettingsAction {
 					(string)$fields["clientHost"], (string)$fields["clientLoginPath"],
 				), preserveSender: true);
 		}
+		catch(DeploymentProvisioningFailed $error) {
+			$saved = $error->deployment;
+			$this->flash->setFlash(
+				"Deployment saved, but DNS provisioning failed. "
+				. "Check the DNS helper configuration and application log.",
+				"deployment_warning");
+			Log::warning($error->getMessage());
+		}
 		catch(ValidationException) {
 			$messages = [];
 
@@ -90,9 +103,7 @@ readonly class ApplicationSettingsAction {
 		}
 
 		$this->flash->setFlash("Deployment saved.", "deployment_success");
-		if(!$this->text($input, "id")) {
-			$this->flash->setFlash($saved->id, "created_deployment");
-		}
+		$this->flash->setFlash($saved->id, "saved_deployment");
 		$response->redirect($this->url . "?deployment=" . rawurlencode($saved->id)
 			. "#deployment-" . rawurlencode($saved->id));
 	}

@@ -34,8 +34,10 @@ function go(Binder $binder, Application $application, ApplicationRepository $app
 	}
 
 	$binder->bindKeyValue("hasDeployments", count($deployments) > 0);
-	$binder->bindKeyValue("createdDeployment", $request->getMethod() === "GET"
-		? $flash->getFlash("created_deployment") ?? "" : "");
+	$binder->bindKeyValue("warning", $request->getMethod() === "GET"
+		? $flash->getFlash("deployment_warning") ?? "" : "");
+	$binder->bindKeyValue("savedDeployment", $request->getMethod() === "GET"
+		? $flash->getFlash("saved_deployment") ?? "" : "");
 	$binder->bindKeyValue("success", $request->getMethod() === "GET"
 		? $flash->getFlash("deployment_success") ?? "" : "");
 	$action = $input->get("do", Input::DATA_BODY);

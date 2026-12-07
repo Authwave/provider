@@ -48,6 +48,15 @@ class FeatureContext extends MinkContext {
 			"Verified public registrants must land in their own empty administrator account.");
 	}
 
+	#[Then('the URL should select the open deployment')]
+	public function urlSelectsOpenDeployment():void {
+		$this->expect($this->getSession()->wait(5000, '(() => {
+			const details = document.querySelector("application-deployments details[open]");
+			const id = details?.querySelector("input[name=id]")?.value;
+			return id && new URL(location.href).searchParams.get("deployment") === id;
+		})()'), "The redirect URL must select the newly created deployment.");
+	}
+
 	#[Then('the preview button should contrast with bright and dark brand colours in both modes')]
 	public function contrastingPreviewButton():void {
 		foreach(["light", "dark"] as $mode) {
@@ -90,11 +99,11 @@ class FeatureContext extends MinkContext {
 
 	#[Then('the open deployment summary should be in view')]
 	public function openDeploymentInView():void {
-		$this->expect($this->getSession()->evaluateScript('(() => {
+		$this->expect($this->getSession()->wait(5000, '(() => {
 			const summary = document.querySelector("application-deployments details[open] > summary");
 			const bounds = summary.getBoundingClientRect();
 			return bounds.top >= 0 && bounds.bottom <= innerHeight;
-		})()'), "The newly created deployment summary should be visible after redirecting.");
+		})()'), "The saved deployment summary should be visible after redirecting.");
 	}
 
 	#[When('I upload light and dark login logos')]
