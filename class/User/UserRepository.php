@@ -614,7 +614,8 @@ readonly class UserRepository {
 	}
 
 	public function getLatestAuthCode(string $userId): ?string {
-		return $this->queries->fetchString("getLatestAuthCode", $userId);
+		return $this->queries->fetchString("getLatestAuthCode", $userId,
+			(new DateTimeImmutable("-5 minutes", new DateTimeZone("UTC")))->format("Y-m-d H:i:s"));
 	}
 
 	public function checkAuthCode(User $user, string $authCode): bool {
@@ -641,7 +642,7 @@ readonly class UserRepository {
 		}
 
 		$previousHash = $this->queries->fetchString("getHashById", $userId);
-		$this->queries->update("setHashFromAuthCode", $userId, $authCode);
+		$this->queries->update("setHashFromAuthCode", $userId, $authCode, $userId);
 		$currentHash = $this->queries->fetchString("getHashById", $userId);
 
 		if($previousHash !== $currentHash) {
@@ -656,7 +657,8 @@ readonly class UserRepository {
 	* @SuppressWarnings("PHPMD.StaticAccess")
 	*/
 	public function cleanOldAuthCodes(): void {
-		$numCleaned = $this->queries->delete("deleteOldAuthCodes");
+		$numCleaned = $this->queries->delete("deleteOldAuthCodes",
+			(new DateTimeImmutable("-30 minutes", new DateTimeZone("UTC")))->format("Y-m-d H:i:s"));
 		Log::info("Cleaned {$numCleaned} old tokens");
 	}
 

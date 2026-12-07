@@ -45,7 +45,8 @@ class LoginRequestReturnUriTest extends TestCase {
 		$response = $this->createMock(Response::class);
 		$response->expects(self::once())->method("redirect")->with("/");
 
-		\go($apps, $this->createStub(\Authwave\User\UserRepository::class), new Uri("https://login.example.test/?" . http_build_query($query)), $login, $session, $response, new \GT\Config\Config(), new \GT\Dom\HTMLDocument("<html><body></body></html>"), new \Authwave\Security\AnonUser("visitor"), $this->createStub(\GT\Cookie\CookieHandler::class));
+		\go($apps, $this->createStub(\Authwave\User\UserRepository::class), new Uri("https://login.example.test/?" . http_build_query($query)), $login, $session, $response, new \GT\Config\Config(), new \GT\Dom\HTMLDocument("<html><body></body></html>"), new \Authwave\Security\AnonUser("visitor"), $this->createStub(\GT\Cookie\CookieHandler::class),
+			$this->createStub(\Authwave\Admin\Onboarding\AdminProvider::class));
 
 		self::assertSame($expected, $login->getDataKey("returnUri"));
 		self::assertSame($deployment, $login->getDeployment());

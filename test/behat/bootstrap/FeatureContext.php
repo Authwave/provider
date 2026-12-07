@@ -11,6 +11,43 @@ use Behat\Mink\Exception\ExpectationException;
 require_once dirname(__DIR__) . "/database/DatabaseState.php";
 
 class FeatureContext extends MinkContext {
+	#[When('I start a fresh browser session')]
+	public function freshBrowserSession():void {
+		$this->getSession()->reset();
+	}
+
+	#[When('I sign up for administration as :email')]
+	public function signUpForAdministration(string $email):void {
+		$this->fillField("Email address", $email);
+		$this->pressButton("Continue");
+		$this->getSession()->wait(5000, "document.querySelector('input[name=password]') !== null");
+		$this->fillField("Password", "Test-signup-password-2026");
+		$this->pressButton("Log in with password");
+		$this->expect($this->getSession()->wait(5000, "location.pathname === '/login/security-check/' && document.querySelector('security-code input[name=token]') !== null"),
+			"New accounts must verify their email before getting administrator access.");
+		$database = new PDO("sqlite:" . getenv("BEHAT_DATABASE"));
+		$query = $database->prepare("select UserAuthCode.code from UserAuthCode inner join User on User.id=UserAuthCode.userId where User.email=? order by UserAuthCode.createdAt desc limit 1");
+		$query->execute([$email]);
+		$code = $query->fetchColumn();
+		$query->closeCursor();
+		unset($query, $database);
+		$this->expect(is_string($code), "An email verification code must be generated.");
+		$firstDigit = $this->getSession()->getPage()->find("css", ".security-code-digits input");
+		if($firstDigit && $firstDigit->isVisible()) {
+			$this->getSession()->executeScript('(() => {
+				const input = document.querySelector(".security-code-digits input");
+				input.value = ' . json_encode($code) . ';
+				input.dispatchEvent(new Event("input", {bubbles:true}));
+			})()');
+		}
+		else {
+			$this->fillField("Enter the five-digit code", $code);
+		}
+		$this->pressButton("Confirm");
+		$this->expect($this->getSession()->wait(5000, "location.pathname === '/admin/applications/' && document.querySelector('admin-sidebar') !== null"),
+			"Verified public registrants must land in their own empty administrator account.");
+	}
+
 	#[Then('the preview button should contrast with bright and dark brand colours in both modes')]
 	public function contrastingPreviewButton():void {
 		foreach(["light", "dark"] as $mode) {

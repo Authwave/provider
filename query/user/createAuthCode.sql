@@ -10,6 +10,6 @@ values (
 	:id,
 	:userId,
 	:code,
-	now(),
+	CURRENT_TIMESTAMP,
 	:hash
 )

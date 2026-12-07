@@ -415,7 +415,7 @@ class LoginDesignTest extends TestCase {
 		$apps = $this->createMock(\Authwave\Model\ApplicationRepository::class);
 		$apps->expects(self::never())->method("getDeploymentByProviderHost");
 		$this->response->expects(self::never())->method("redirect");
-		$this->callFile("page/_common.php", "go", $apps, $this->createStub(UserRepository::class), new \GT\Http\Uri("https://login.example.test/logged-out/"), new LoginSession(new SessionStore("empty", $this->session), $this->audit, $this->anonymous), $this->session, $this->response, new \GT\Config\Config(), new \GT\Dom\HTMLDocument("<html><body></body></html>"), new \Authwave\Security\AnonUser("visitor"), $this->createStub(\GT\Cookie\CookieHandler::class));
+		$this->callFile("page/_common.php", "go", $apps, $this->createStub(UserRepository::class), new \GT\Http\Uri("https://login.example.test/logged-out/"), new LoginSession(new SessionStore("empty", $this->session), $this->audit, $this->anonymous), $this->session, $this->response, new \GT\Config\Config(), new \GT\Dom\HTMLDocument("<html><body></body></html>"), new \Authwave\Security\AnonUser("visitor"), $this->createStub(\GT\Cookie\CookieHandler::class), $this->createStub(\Authwave\Admin\Onboarding\AdminProvider::class));
 	}
 
 	public function testThemeSelectionStartsFromTheSharedBrightMarkup():void {

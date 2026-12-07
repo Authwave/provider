@@ -1,5 +1,6 @@
 <?php
 use Authwave\Crypto\ProviderUri;
+use Authwave\Admin\Onboarding\AdminProvider;
 use Authwave\Session\LoginSession;
 use Authwave\Model\ApplicationRepository;
 use Authwave\Security\{Audit, AnonUser, Action, Sudo};
@@ -48,12 +49,25 @@ function go(
 	HTMLDocument $document,
 	AnonUser $anonymous,
 	CookieHandler $cookies,
+	AdminProvider $adminProvider,
 ):void {
 	foreach($document->querySelectorAll("table:has(a[data-table-link])") as $table) {
 		new TableLink($table);
 	}
 
 	if($uri->getPath() === "/logged-out/") {
+		return;
+	}
+
+	if($adminProvider->matches($uri)) {
+		$deployment = $adminProvider->deployment($uri);
+		if($loginSession->getDeployment()?->id !== $deployment->id) {
+			$loginSession->setDeploymentForLogin($deployment);
+		}
+		$loginSession->requestAdmin();
+		if($uri->getPath() === "/" && $loginSession->getState() === LoginState::LOGGED_IN) {
+			$response->redirect("/admin/");
+		}
 		return;
 	}
 

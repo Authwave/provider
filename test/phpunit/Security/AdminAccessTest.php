@@ -65,6 +65,16 @@ class AdminAccessTest extends TestCase {
 		}
 	}
 
+	public function testRegistrationIsLimitedToTheProviderLoginDeployment():void {
+		$queries = $this->createStub(QueryCollection::class);
+		$queries->method("fetch")->willReturn(null);
+		$user = $this->user();
+		self::assertTrue((new AdminAccess($queries, registrationDeploymentId: "deployment"))->allows($user));
+		self::assertFalse((new AdminAccess($queries, registrationDeploymentId: "AUTHWAVE_ADMIN_LOGIN"))->allows($user));
+		self::assertFalse((new AdminAccess($queries))->allows($user));
+		self::assertFalse((new AdminAccess($queries, registrationDeploymentId: "deployment"))->allows(null));
+	}
+
 	public function testAllows_missingUser():void {
 		$queries = $this->createMock(QueryCollection::class);
 		$queries->expects(self::never())->method("fetch");

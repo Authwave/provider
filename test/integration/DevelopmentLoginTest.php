@@ -30,7 +30,8 @@ class DevelopmentLoginTest extends TestCase {
 		);
 		$session = $this->createStub(Session::class);
 		$store = new SessionStore("login", $session);
-		$login = new LoginSession($store, $this->createStub(Audit::class), new AnonUser("visitor"), $this->createStub(\GT\Cookie\CookieHandler::class));
+		$login = new LoginSession($store, $this->createStub(Audit::class), new AnonUser("visitor"), $this->createStub(\GT\Cookie\CookieHandler::class),
+			$this->createStub(\Authwave\Admin\Onboarding\AdminProvider::class));
 		$store->set("email", "old@example.test");
 		$login->setState(LoginState::LOGGED_IN);
 		$login->setData(["returnUri" => "https://old.example.test/"]);
@@ -50,7 +51,8 @@ class DevelopmentLoginTest extends TestCase {
 
 		\go($apps, $this->createStub(\Authwave\User\UserRepository::class), new Uri("http://localhost/?dev-login=dev"), $login, $session, $response,
 			$config, new \GT\Dom\HTMLDocument("<html><body></body></html>"),
-			new AnonUser("visitor"), $this->createStub(\GT\Cookie\CookieHandler::class));
+			new AnonUser("visitor"), $this->createStub(\GT\Cookie\CookieHandler::class),
+			$this->createStub(\Authwave\Admin\Onboarding\AdminProvider::class));
 
 		self::assertSame($deployment, $login->getDeployment());
 		self::assertNull($login->getEmail());

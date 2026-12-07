@@ -8,11 +8,17 @@ readonly class AdminAccess {
 	public function __construct(
 		private QueryCollection $database,
 		private ?string $adminEmail = null,
+		private ?string $registrationDeploymentId = null,
 	) {}
 
 	public function allows(?User $user):bool {
 		if($user === null) {
 			return false;
+		}
+
+		if($this->registrationDeploymentId !== null
+		&& $user->deployment->id === $this->registrationDeploymentId) {
+			return true;
 		}
 
 		foreach(explode(",", $this->adminEmail ?? "") as $email) {

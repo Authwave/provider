@@ -1,17 +1,8 @@
-update
-	User
-
-inner join
-	UserAuthCode
-on
-	UserAuthCode.userId = User.id
-and
-	UserAuthCode.hash is not null
-
-set
-	User.hash = UserAuthCode.hash
-
-where
-	User.id = ?
-and
-	UserAuthCode.code = ?
+update User
+set hash = coalesce((
+	select UserAuthCode.hash from UserAuthCode
+	where UserAuthCode.userId = ? and UserAuthCode.code = ? and UserAuthCode.hash is not null
+	order by UserAuthCode.createdAt desc
+	limit 1
+), hash)
+where id = ?

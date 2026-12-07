@@ -11,6 +11,8 @@ use Authwave\Admin\Application\ApplicationCatalogue;
 use Authwave\Admin\Application\ApplicationSettingsAction;
 use GT\Routing\Path\DynamicPath;
 use Authwave\Admin\Onboarding\AdminArea;
+use Authwave\Admin\Onboarding\AdminProvider;
+use GT\Http\Uri;
 use Authwave\Admin\Onboarding\Onboarding;
 use Authwave\Email\{EmailRepository, EmailTemplateRepository};
 use Authwave\Model\EmailSettings;
@@ -115,10 +117,19 @@ class ServiceLoader extends DefaultServiceLoader {
 		return $this->container->get(AdminArea::class)->onboarding();
 	}
 
+	public function loadAdminProvider():AdminProvider {
+		return new AdminProvider($this->container->get(Database::class),
+			$this->container->get(ApplicationRepository::class),
+			$this->config->getString("authwave.admin_host"));
+	}
+
 	public function loadAdminAccess():AdminAccess {
 		return new AdminAccess(
 			$this->container->get(Database::class)->queryCollection("user_admin"),
 			$this->config->getString("authwave.admin_email"),
+			$this->config->getBool("authwave.allow_admin_registration")
+				&& $this->container->get(AdminProvider::class)->matches($this->container->get(Uri::class))
+				? AdminProvider::DEPLOYMENT_ID : null,
 		);
 	}
 

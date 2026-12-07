@@ -500,6 +500,43 @@ Login counts and latest failures come from audit records. The failures panel sho
 up to ten users whose latest failed password or security code was within 24 hours.
 Older users without a recorded creation date display a dash rather than a fabricated date.
 
+Dedicated administration hostname
+---------------------------------
+
+To make a hostname serve the provider administration interface, configure:
+
+```ini
+[authwave]
+admin_host=admin.authwave.com
+allow_admin_registration=true
+```
+
+Use your own hostname (for example `authwave.example.com`) for a self-hosted
+provider. A local development hostname can include a port: `localhost:9090`.
+Customer applications keep their separate deployment provider hosts, such as
+`login.example.com`.
+
+The admin hostname uses a separate, automatically provisioned internal login
+application and deployment. A migrated but otherwise empty database therefore
+needs no customer application or manually seeded deployment before signing in.
+Visits to this hostname start the normal provider login instead of forwarding
+to a customer application. Password and email security-code verification still
+apply.
+
+`allow_admin_registration` defaults to `false`. Enable it to let verified users
+of the admin login create their own administrator accounts. They initially own
+no customer applications; creating an application assigns it only to its creator.
+The setting grants no access to other users' applications and does not promote
+users who sign in through customer application deployments. Organisation sharing
+and membership are separate from this existing application ownership model.
+
+Run the isolated empty-provider sign-up browser scenario with
+`BEHAT_ADMIN_PROVIDER=1 BEHAT_JAVASCRIPT=1 test/behat/run-behat test/behat/30-admin-provider.feature`.
+
+For a private self-hosted provider, keep registration disabled and configure
+`admin_email` with the allowed administrator email addresses. With `admin_host`
+blank, the existing deployment-host routing and administrator checks are retained.
+
 Manual development login
 ------------------------
 
