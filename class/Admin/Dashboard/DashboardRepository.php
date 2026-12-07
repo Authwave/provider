@@ -28,19 +28,22 @@ readonly class DashboardRepository {
 		foreach($rows as $row) {
 			$start = (new DateTimeImmutable($row->getString("createdAt"),
 				new DateTimeZone("UTC")))->getTimestamp();
-			$end = (new DateTimeImmutable($row->getString("expiresAt"),
-				new DateTimeZone("UTC")))->getTimestamp();
+			$expiry = $row->getString("expiresAt");
+			$end = $expiry === null ? $now->getTimestamp() + 1
+				: (new DateTimeImmutable($expiry, new DateTimeZone("UTC")))->getTimestamp();
 			if($ended = $row->getString("endedAt")) {
 				$end = min($end, (new DateTimeImmutable($ended, new DateTimeZone("UTC")))->getTimestamp());
 			}
 			if($row->getBool("managed")) {
 				$lastActivity = $row->getString("lastActivityAt");
 				$idle = $row->getInt("idleTimeoutMinutes");
-				if($lastActivity === null || $idle === null) {
+				if($idle === null || ($idle > 0 && $lastActivity === null)) {
 					continue;
 				}
-				$end = min($end, (new DateTimeImmutable($lastActivity, new DateTimeZone("UTC")))
-					->modify("+$idle minutes")->getTimestamp());
+				if($idle > 0) {
+					$end = min($end, (new DateTimeImmutable($lastActivity, new DateTimeZone("UTC")))
+						->modify("+$idle minutes")->getTimestamp());
+				}
 			}
 			if($end <= $start) {
 				continue;

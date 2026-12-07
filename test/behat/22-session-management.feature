@@ -61,3 +61,28 @@ Feature: Application session management
     Then I should see "Session revoked."
     And the managed client session should be "invalid"
     And action "SESSION_REVOKED" should be audited for the fixture administrator
+
+  Scenario: Zero defaults and independent timeouts can be saved and reduced below 300
+    When I go to "/admin/security/"
+    Then the "maximumLifetimeMinutes" field should contain "0"
+    And the "idleTimeoutMinutes" field should contain "0"
+    When I press "Enable sudo mode"
+    And I fill in "Password" with "Test-admin-password-2026"
+    And I press "Enable sudo mode"
+    And I fill in "Maximum session lifetime (minutes)" with "300"
+    And I fill in "Idle timeout (minutes)" with "300"
+    And I press "Save session settings"
+    Then I should see "Session policy saved."
+    When I fill in "Maximum session lifetime (minutes)" with "60"
+    And I press "Save session settings"
+    Then I should see "Session policy saved."
+    When I reload the page
+    Then the "maximumLifetimeMinutes" field should contain "60"
+    And the "idleTimeoutMinutes" field should contain "300"
+    When I fill in "Maximum session lifetime (minutes)" with "0"
+    And I fill in "Idle timeout (minutes)" with "0"
+    And I press "Save session settings"
+    Then I should see "Session policy saved."
+    When I reload the page
+    Then the "maximumLifetimeMinutes" field should contain "0"
+    And the "idleTimeoutMinutes" field should contain "0"

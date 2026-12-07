@@ -33,7 +33,7 @@ and
 and
 	session.endedAt is null
 and
-	session.expiresAt > ?
+	(session.expiresAt is null or session.expiresAt > ?)
 
 order by
 	session.createdAt desc,

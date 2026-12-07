@@ -450,9 +450,9 @@ Security grade
 --------------
 
 The Security score starts at C and uses the A–F scale. Each finding moves the
-letter one step, bounded by A and F. A saved session policy with timeouts at or
-below the app defaults (30 minutes maximum, 15 minutes idle) raises it one step;
-longer saved limits lower it one step. Verifying the domain of the deployment marked as
+letter one step, bounded by A and F. A saved session policy with a positive maximum lifetime or idle timeout raises
+it one step. The default values are both zero, meaning no provider-enforced time
+limits; saving zero limits earns no score bonus. Verifying the domain of the deployment marked as
 production raises it one step. Verified non-production domains earn no credit.
 A non-HTTPS production client URL independently lowers it one step. Any active older-client sessions lower it one step,
 regardless of how many there are. Missing configuration or session activity is
@@ -464,9 +464,13 @@ Session management
 ------------------
 
 The Security page stores an application-wide maximum lifetime and idle timeout
-in `ApplicationSessionPolicy` (migration 030). Defaults for managed sessions are
-30 and 15 minutes. Saving shorter limits also shortens existing managed sessions;
-increases only affect new sessions. Every validation rechecks the current policy.
+in `ApplicationSessionPolicy` (migrations 030 and 035). Both defaults are `0`,
+which disables the corresponding limit independently. Idle timeout may exceed
+maximum lifetime; the first enabled limit reached ends the session. Shorter
+positive limits also shorten existing managed sessions; increases only affect
+new sessions. Setting a limit to zero removes it from still-active sessions
+without reviving expired sessions. Every validation rechecks the current policy.
+Unlimited lifetime is stored as a null expiry and sent to clients as `expiresAt=0`.
 Provider administration logins and development previews do not create managed
 client sessions and are not affected by revocation.
 

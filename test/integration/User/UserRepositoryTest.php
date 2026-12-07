@@ -24,14 +24,15 @@ class UserRepositoryTest extends TestCase {
 
 		self::assertTrue($next->managed);
 		self::assertNotSame($first->id, $next->id);
-		self::assertSame(1800, $next->expiresAt->getTimestamp() - $next->createdAt->getTimestamp());
-		self::assertSame(15, $next->idleTimeoutMinutes);
+		self::assertNull($next->expiresAt);
+		self::assertSame(0, $next->idleTimeoutMinutes);
 		self::assertFalse($sut->validateSession($actor->deployment, $first->id, true));
 		self::assertTrue($sut->validateSession($actor->deployment, $next->id, true));
 	}
 
 	public function testValidateSession_backgroundChecksDoNotExtendIdleAndExpiredSessionsCannotRevive():void {
 		$database = $this->adminDatabase();
+		$database->executeSql("insert into ApplicationSessionPolicy values ('app',30,15)");
 		$actor = $this->administrator($database);
 		$sut = $this->adminRepository($database);
 		$session = $sut->startManagedSession($actor);
@@ -47,6 +48,29 @@ class UserRepositoryTest extends TestCase {
 		self::assertFalse($sut->validateSession($actor->deployment, $session->id, true));
 		self::assertCount(0, $sut->activeSessions($actor, "app"));
 		self::assertSame(1, $database->executeSql("select count(*) as n from Audit where action='SESSION_EXPIRED'")->fetch()->getInt("n"));
+	}
+
+	public function testUnlimitedSessionsCanEnableAndDisableLimitsWithoutRevivingExpiredSessions():void {
+		$database = $this->adminDatabase();
+		$actor = $this->administrator($database);
+		$users = $this->adminRepository($database);
+		$session = $users->startManagedSession($actor);
+		$old = gmdate("Y-m-d H:i:s", time() - 7200);
+		$database->executeSql("update UserSession set lastActivityAt=? where id=?", [$old, $session->id]);
+		self::assertTrue($users->validateSession($actor->deployment, $session->id, false));
+		self::assertCount(1, $users->currentlyLoggedIn($actor, "app"));
+		$database->executeSql("insert into ApplicationSessionPolicy values ('app',0,300)");
+		self::assertTrue($users->validateSession($actor->deployment, $session->id, false));
+		$database->executeSql("update ApplicationSessionPolicy set maximumLifetimeMinutes=300, idleTimeoutMinutes=0");
+		self::assertTrue($users->validateSession($actor->deployment, $session->id, false));
+		$row = $database->executeSql("select expiresAt,idleTimeoutMinutes from UserSession where id=?", [$session->id])->fetch();
+		self::assertNotNull($row->getString("expiresAt"));
+		self::assertSame(0, $row->getInt("idleTimeoutMinutes"));
+		$database->executeSql("update ApplicationSessionPolicy set maximumLifetimeMinutes=0");
+		self::assertTrue($users->validateSession($actor->deployment, $session->id, false));
+		self::assertNull($database->executeSql("select expiresAt from UserSession where id=?", [$session->id])->fetch()->getString("expiresAt"));
+		$database->executeSql("update UserSession set expiresAt=? where id=?", [$old, $session->id]);
+		self::assertFalse($users->validateSession($actor->deployment, $session->id, true));
 	}
 
 	public function testRevokeAllSessions_isScopedAndPreservesLegacyEstimatesAndAdministratorSessions():void {

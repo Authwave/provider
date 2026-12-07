@@ -323,7 +323,8 @@ readonly class UserRepository {
 			?? new ApplicationSessionPolicy($user->deployment->applicationId);
 		$now = new DateTimeImmutable("now", new DateTimeZone("UTC"));
 		$session = new UserSession((string)new Ulid(), $user->id, $now,
-			$now->modify("+{$policy->maximumLifetimeMinutes} minutes"),
+			$policy->maximumLifetimeMinutes === 0 ? null
+				: $now->modify("+{$policy->maximumLifetimeMinutes} minutes"),
 			null, $now, $policy->idleTimeoutMinutes, true);
 		$connection = $this->database->getDriver()->getConnection();
 		$connection->beginTransaction();
@@ -366,21 +367,18 @@ readonly class UserRepository {
 
 		$policy = $this->applicationRepo->getSessionPolicyByApplicationId($deployment->applicationId);
 
-		if($policy !== null) {
-			$expiresAt = min($session->expiresAt,
-				$session->createdAt->modify("+{$policy->maximumLifetimeMinutes} minutes"));
-			$idle = min($session->idleTimeoutMinutes, $policy->idleTimeoutMinutes);
-
-			if($expiresAt < $session->expiresAt || $idle < $session->idleTimeoutMinutes) {
+		$now = new DateTimeImmutable("now", new DateTimeZone("UTC"));
+		if($policy !== null && $session->isActive($now)) {
+			$limited = $session->withPolicy($policy);
+			if($limited->expiresAt != $session->expiresAt
+			|| $limited->idleTimeoutMinutes !== $session->idleTimeoutMinutes) {
 				$this->database->queryCollection("user_session")->update("shorten", [
-					"id" => $identifier, "expiresAt" => $expiresAt, "idleTimeoutMinutes" => $idle,
+					"id" => $identifier, "expiresAt" => $limited->expiresAt,
+					"idleTimeoutMinutes" => $limited->idleTimeoutMinutes,
 				]);
-				$session = new UserSession($session->id, $session->userId, $session->createdAt,
-					$expiresAt, $session->endedAt, $session->lastActivityAt, $idle, true);
+				$session = $limited;
 			}
 		}
-
-		$now = new DateTimeImmutable("now", new DateTimeZone("UTC"));
 
 		if(!$session->isActive($now)) {
 			$connection = $this->database->getDriver()->getConnection();
@@ -504,7 +502,7 @@ readonly class UserRepository {
 		$now = new DateTimeImmutable();
 
 		if($previous && $previous->userId === $user->id
-		&& $previous->endedAt === null && $previous->expiresAt > $now) {
+		&& $previous->isActive($now)) {
 			return $previous;
 		}
 
@@ -606,7 +604,8 @@ readonly class UserRepository {
 
 		return new UserSession($row->getString("id"), $row->getString("userId"),
 			new DateTimeImmutable($row->getString("createdAt"), new DateTimeZone("UTC")),
-			new DateTimeImmutable($row->getString("expiresAt"), new DateTimeZone("UTC")),
+			$row->getString("expiresAt") === null ? null
+				: new DateTimeImmutable($row->getString("expiresAt"), new DateTimeZone("UTC")),
 			$ended === null ? null : new DateTimeImmutable($ended),
 			$row->getString("lastActivityAt") === null ? null
 				: new DateTimeImmutable($row->getString("lastActivityAt"), new DateTimeZone("UTC")),

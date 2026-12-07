@@ -118,10 +118,10 @@
 		<div class="session-layout">
 			<form method="post" class="form-fields stack compact" data-bind:action="sessionUrl" aria-label="Session policy">
 				<h3>Session limits</h3>
-				<label><span>Maximum session lifetime (minutes)</span><input type="number" name="maximumLifetimeMinutes" min="1" max="65535" required data-bind:value="maximumLifetimeMinutes" disabled data-bind:disabled="?!sessionSudoActive" /></label>
-				<p class="muted">Users must sign in again when this time passes, even while active.</p>
-				<label><span>Idle timeout (minutes)</span><input type="number" name="idleTimeoutMinutes" min="1" max="65535" required data-bind:value="idleTimeoutMinutes" disabled data-bind:disabled="?!sessionSudoActive" /></label>
-				<p class="muted">Time without activity in the application. Shorter limits affect existing managed sessions; longer limits apply to new sessions.</p>
+				<label><span>Maximum session lifetime (minutes)</span><input type="number" name="maximumLifetimeMinutes" min="0" max="65535" required data-bind:value="maximumLifetimeMinutes" disabled data-bind:disabled="?!sessionSudoActive" /></label>
+				<p class="muted">Use 0 for no lifetime limit. Otherwise users must sign in again when this time passes, even while active.</p>
+				<label><span>Idle timeout (minutes)</span><input type="number" name="idleTimeoutMinutes" min="0" max="65535" required data-bind:value="idleTimeoutMinutes" disabled data-bind:disabled="?!sessionSudoActive" /></label>
+				<p class="muted">Time without activity in the application. Use 0 for no idle timeout. Shorter enabled limits affect existing managed sessions.</p>
 				<div class="actions"><button type="submit" name="do" value="save_sessions" class="primary" disabled data-bind:disabled="?!sessionSudoActive">Save session settings</button></div>
 			</form>
 			<section class="stack session-activity" aria-labelledby="active-sessions-title">

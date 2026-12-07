@@ -13,10 +13,21 @@ class ApplicationSessionPolicyTest extends TestCase {
 		$sut = new ApplicationSessionPolicy("app", $maximum, $idle);
 	}
 
+	public function testZeroDisablesEachLimitAndSmallerMaximumsAreAllowed():void {
+		$defaults = new ApplicationSessionPolicy("app");
+		self::assertSame(0, $defaults->maximumLifetimeMinutes);
+		self::assertSame(0, $defaults->idleTimeoutMinutes);
+		self::assertFalse($defaults->hasLimits());
+		foreach([[0, 300], [300, 0], [60, 300]] as [$maximum, $idle]) {
+			$policy = new ApplicationSessionPolicy("app", $maximum, $idle);
+			self::assertTrue($policy->hasLimits());
+		}
+	}
+
 	public static function invalidTimeouts():iterable {
-		yield [0, 1];
-		yield [60, 0];
+		yield [-1, 1];
+		yield [60, -1];
 		yield [65536, 1];
-		yield [15, 30];
+		yield [1, 65536];
 	}
 }

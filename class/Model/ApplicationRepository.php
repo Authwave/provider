@@ -222,13 +222,20 @@ readonly class ApplicationRepository {
 					continue;
 				}
 
-				$createdAt = new DateTimeImmutable($row->getString("createdAt"), new DateTimeZone("UTC"));
-				$expiresAt = new DateTimeImmutable($row->getString("expiresAt"), new DateTimeZone("UTC"));
+				$session = new UserSession($row->getString("id"), $row->getString("userId"),
+					new DateTimeImmutable($row->getString("createdAt"), new DateTimeZone("UTC")),
+					$row->getString("expiresAt") === null ? null
+						: new DateTimeImmutable($row->getString("expiresAt"), new DateTimeZone("UTC")),
+					lastActivityAt: $row->getString("lastActivityAt") === null ? null
+						: new DateTimeImmutable($row->getString("lastActivityAt"), new DateTimeZone("UTC")),
+					idleTimeoutMinutes: $row->getInt("idleTimeoutMinutes"), managed: true);
+				if(!$session->isActive($now)) {
+					continue;
+				}
+				$limited = $session->withPolicy($policy);
 				$this->database->queryCollection("user_session")->update("shorten", [
-					"id" => $row->getString("id"),
-					"expiresAt" => min($expiresAt,
-						$createdAt->modify("+{$policy->maximumLifetimeMinutes} minutes")),
-					"idleTimeoutMinutes" => min($row->getInt("idleTimeoutMinutes"), $policy->idleTimeoutMinutes),
+					"id" => $session->id, "expiresAt" => $limited->expiresAt,
+					"idleTimeoutMinutes" => $limited->idleTimeoutMinutes,
 				]);
 			}
 

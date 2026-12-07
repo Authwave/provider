@@ -14,20 +14,17 @@ readonly class SecurityScore {
 		array $sessions, string $settingsUrl) {
 		$checks = [];
 
-		if($policy === null) {
+		if($policy === null || !$policy->hasLimits()) {
 			$checks []= new SecurityCheck(
-				"Save a session policy to require managed clients.", 0, "#sessions");
+				"Set a session lifetime or idle timeout to improve security. Zero disables a limit.",
+				0, "#sessions");
 		}
 		else {
-			$defaults = new ApplicationSessionPolicy($policy->applicationId);
-			$longerTimeouts = $policy->maximumLifetimeMinutes > $defaults->maximumLifetimeMinutes
-				|| $policy->idleTimeoutMinutes > $defaults->idleTimeoutMinutes;
-			$defaultLimits = "{$defaults->maximumLifetimeMinutes} minutes maximum"
-				. " and {$defaults->idleTimeoutMinutes} minutes idle";
-			$checks []= new SecurityCheck($longerTimeouts
-				? "Session timeouts exceed the app defaults of $defaultLimits."
-				: "Managed clients are required, with timeouts at or below the app defaults.",
-				$longerTimeouts ? -1 : 1, "#sessions");
+			$maximum = $policy->maximumLifetimeMinutes === 0 ? "no maximum lifetime"
+				: "a maximum lifetime of {$policy->maximumLifetimeMinutes} minutes";
+			$idle = $policy->idleTimeoutMinutes === 0 ? "no idle timeout"
+				: "an idle timeout of {$policy->idleTimeoutMinutes} minutes";
+			$checks []= new SecurityCheck("Managed sessions have $maximum and $idle.", 1, "#sessions");
 		}
 
 		if($production !== null

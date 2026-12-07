@@ -6,5 +6,5 @@ inner join User u on u.id = s.userId
 inner join ApplicationDeployment d on d.id = u.applicationDeploymentId
 where d.applicationId = :applicationId
 and (:deploymentFilter = '' or d.id = :deploymentId)
-and s.endedAt is null and s.expiresAt > :now
+and s.endedAt is null and (s.expiresAt is null or s.expiresAt > :now)
 order by s.createdAt desc, s.id desc

@@ -70,7 +70,7 @@ function go(
 	$clientSession = null;
 
 	if(!$developmentLogin) {
-		if($applications->getSessionPolicyByApplicationId($deployment->applicationId) !== null
+		if($applications->getSessionPolicyByApplicationId($deployment->applicationId)?->hasLimits()
 		&& $loginSession->getDataKey("sessionManagement") !== "1") {
 			throw new HttpBadRequest("Update the Authwave client to support session management.");
 		}
@@ -103,7 +103,7 @@ function go(
 
 	if($clientSession?->managed) {
 		$userData["sessionId"] = $clientSession->id;
-		$userData["expiresAt"] = $clientSession->expiresAt->getTimestamp();
+		$userData["expiresAt"] = $clientSession->expiresAt?->getTimestamp() ?? 0;
 	}
 
 	$userDataMessage = new PlainTextMessage(json_encode($userData, JSON_THROW_ON_ERROR), $secretIv);

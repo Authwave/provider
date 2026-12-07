@@ -107,7 +107,7 @@ function go(
 		parse_str($decrypted, $data);
 
 		if($data["action"] === "login") {
-			if($applicationRepository->getSessionPolicyByApplicationId($deployment->applicationId) !== null
+			if($applicationRepository->getSessionPolicyByApplicationId($deployment->applicationId)?->hasLimits()
 			&& ($data["sessionManagement"] ?? null) !== "1") {
 				throw new HttpBadRequest("Update the Authwave client to support session management.");
 			}

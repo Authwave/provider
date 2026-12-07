@@ -14,7 +14,7 @@ Feature: Security letter grade
     And I fill in "Idle timeout (minutes)" with "15"
     And I press "Save session settings"
     Then the security grade should be "B"
-    And I should see "Managed clients are required, with timeouts at or below the app defaults."
+    And I should see "Managed sessions have a maximum lifetime of 30 minutes and an idle timeout of 15 minutes."
 
   Scenario: The grade includes all sessions even when the list filters them out
     Given the application has verified production HTTPS and an older development session

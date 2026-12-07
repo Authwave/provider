@@ -17,6 +17,16 @@ class UserSessionTest extends TestCase {
 		self::assertSame($expected, $sut->isActive(new DateTimeImmutable($now)));
 	}
 
+	public function testUnlimitedSessionsRemainActiveUntilRevoked():void {
+		$created = new DateTimeImmutable("2026-01-01T12:00:00Z");
+		$session = new UserSession("session", "user", $created, null,
+			lastActivityAt: $created, idleTimeoutMinutes: 0, managed: true);
+		self::assertTrue($session->isActive($created->modify("+10 years")));
+		$revoked = new UserSession("session", "user", $created, null, $created,
+			$created, 0, true);
+		self::assertFalse($revoked->isActive($created->modify("+1 day")));
+	}
+
 	public static function sessionTimes():iterable {
 		yield ["2026-01-01T12:24:59Z", false, true];
 		yield ["2026-01-01T12:25:00Z", false, false];
