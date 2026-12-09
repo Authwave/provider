@@ -13,6 +13,7 @@ readonly class UserSession {
 		public ?DateTimeImmutable $lastActivityAt = null,
 		public ?int $idleTimeoutMinutes = null,
 		public bool $managed = false,
+		public bool $clientEnforced = false,
 	) {}
 	public function isActive(DateTimeImmutable $now):bool {
 		if($this->endedAt !== null || ($this->expiresAt !== null && $this->expiresAt <= $now)
@@ -20,12 +21,16 @@ readonly class UserSession {
 			return false;
 		}
 
-		return !$this->managed || $this->idleTimeoutMinutes === 0 || ($this->lastActivityAt !== null
+		return !$this->managed || $this->clientEnforced || $this->idleTimeoutMinutes === 0
+			|| ($this->lastActivityAt !== null
 			&& $this->idleTimeoutMinutes !== null && $this->idleTimeoutMinutes > 0
 			&& $this->lastActivityAt->modify("+{$this->idleTimeoutMinutes} minutes") > $now);
 	}
 	/** Positive limits can shorten a live session; zero explicitly removes that limit. */
 	public function withPolicy(ApplicationSessionPolicy $policy):self {
+		if($this->clientEnforced) {
+			return $this;
+		}
 		$expiry = $policy->maximumLifetimeMinutes === 0 ? null
 			: $this->createdAt->modify("+{$policy->maximumLifetimeMinutes} minutes");
 		if($expiry !== null && $this->expiresAt !== null) {
@@ -36,7 +41,7 @@ readonly class UserSession {
 			$idle = min($idle, $this->idleTimeoutMinutes);
 		}
 		return new self($this->id, $this->userId, $this->createdAt, $expiry,
-			$this->endedAt, $this->lastActivityAt, $idle, $this->managed);
+			$this->endedAt, $this->lastActivityAt, $idle, $this->managed, $this->clientEnforced);
 	}
 
 }

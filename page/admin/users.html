@@ -38,7 +38,7 @@
 			</figure>
 		</div>
 		<dl class="active-user-comparisons"><div data-list="active-comparisons" data-bind:data-series="index"><dt data-bind:text="name"></dt><dd><span data-bind:text="count"></span><small data-bind:text="dates"></small></dd></div></dl>
-		<p class="muted">Peak recorded concurrent users: <strong data-bind:text="activeUserPeak"></strong>. Rings compare the counts at the end of each period. Based on retained sessions; times are UTC. As of <span data-bind:text="activeUserAsOf"></span>.</p>
+		<p class="muted">Peak recorded concurrent users: <strong data-bind:text="activeUserPeak"></strong>. Rings compare the counts at the end of each period. Based on retained session records; client-enforced activity is estimated. Times are UTC. As of <span data-bind:text="activeUserAsOf"></span>.</p>
 		<details class="settings-disclosure">
 			<summary>View active-user chart data</summary>
 			<div class="table-scroll" tabindex="0" role="region" aria-label="Active-user chart data"><table class="record-table"><caption class="visually-hidden">Logged-in users at matching points in the three periods</caption><thead><tr><th scope="col">Current time (UTC)</th><th scope="col">Current period</th><th scope="col">Previous period</th><th scope="col">Two periods ago</th></tr></thead><tbody><tr data-list="active-user-history"><td data-bind:text="time"></td><td data-bind:text="current"></td><td data-bind:text="previous"></td><td data-bind:text="earlier"></td></tr></tbody></table></div>

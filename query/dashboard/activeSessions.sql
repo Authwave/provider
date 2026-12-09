@@ -1,5 +1,5 @@
 select s.userId, s.createdAt, s.expiresAt, s.endedAt,
- s.lastActivityAt, s.idleTimeoutMinutes, s.managed
+ s.lastActivityAt, s.idleTimeoutMinutes, s.managed, s.clientEnforced
 from UserSession s
 inner join User u on u.id = s.userId
 inner join ApplicationDeployment d on d.id = u.applicationDeploymentId

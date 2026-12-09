@@ -218,7 +218,7 @@ readonly class ApplicationRepository {
 			]);
 
 			foreach($rows as $row) {
-				if(!$row->getBool("managed")) {
+				if(!$row->getBool("managed") || $row->getBool("clientEnforced")) {
 					continue;
 				}
 

@@ -1,5 +1,5 @@
 select s.id, s.userId, s.createdAt, s.expiresAt, s.endedAt,
- s.lastActivityAt, s.idleTimeoutMinutes, s.managed,
+ s.lastActivityAt, s.idleTimeoutMinutes, s.managed, s.clientEnforced,
  u.email, d.id as deploymentId, d.title as deploymentTitle
 from UserSession s
 inner join User u on u.id = s.userId

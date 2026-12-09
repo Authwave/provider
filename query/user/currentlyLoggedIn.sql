@@ -6,7 +6,8 @@ select
 	session.endedAt,
 	session.lastActivityAt,
 	session.idleTimeoutMinutes,
-	session.managed
+	session.managed,
+	session.clientEnforced
 
 from
 	UserSession session

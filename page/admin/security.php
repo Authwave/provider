@@ -262,7 +262,7 @@ function go(
 		}, $item);
 	}
 
-	$managedCount = count(array_filter($sessions, fn($entry) => $entry->session->managed));
+	$managedCount = count(array_filter($sessions, fn($entry) => $entry->session->managed && !$entry->session->clientEnforced));
 	$binder->bindKeyValue("maximumLifetimeMinutes", $policy->maximumLifetimeMinutes);
 	$binder->bindKeyValue("idleTimeoutMinutes", $policy->idleTimeoutMinutes);
 	$binder->bindKeyValue("sessionApplicationName", $applicationCatalogue->selected()->name);
@@ -311,12 +311,14 @@ function go(
 		$binder->bindKeyValue("sessionEmailId", "session-" . $session->id . "-email", $item);
 		$binder->bindKeyValue("sessionTitle", $entry->deploymentTitle, $item);
 		$binder->bindKeyValue("sessionStarted", $session->createdAt->format("Y-m-d H:i:s"), $item);
-		$binder->bindKeyValue("sessionLastActivity", $session->lastActivityAt?->format("Y-m-d H:i:s") ?? "Not available", $item);
+		$binder->bindKeyValue("sessionLastActivity", $session->clientEnforced ? "Tracked by application"
+			: ($session->lastActivityAt?->format("Y-m-d H:i:s") ?? "Not available"), $item);
 		$binder->bindKeyValue("sessionExpires", $session->expiresAt?->format("Y-m-d H:i:s") ?? "No lifetime limit", $item);
-		$binder->bindKeyValue("sessionType", $session->managed ? "Managed" : "Older client · estimate", $item);
-		$binder->bindKeyValue("sessionCanRevoke", $session->managed, $item);
+		$binder->bindKeyValue("sessionType", $session->clientEnforced ? "Client-enforced · estimate"
+			: ($session->managed ? "Managed" : "Older client · estimate"), $item);
+		$binder->bindKeyValue("sessionCanRevoke", $session->managed && !$session->clientEnforced, $item);
 
-		if($confirm === $session->id && $session->managed) {
+		if($confirm === $session->id && $session->managed && !$session->clientEnforced) {
 			$confirmTitle = "Sign out this session from {$entry->deploymentTitle}?";
 		}
 	}
@@ -339,7 +341,7 @@ function do_save_sessions(Input $input, AdminArea $area, ApplicationCatalogue $a
 
 		$repository->saveSessionPolicy($area->administrator(),
 			new ApplicationSessionPolicy($applications->selected()->identifier, (int)$lifetime, (int)$idle));
-		$flash->setFlash("Session policy saved. Zero disables a limit; shorter enabled limits apply to existing managed sessions.", "session_result");
+		$flash->setFlash("Session policy saved. Client-enforced sessions receive these limits at their next login.", "session_result");
 	}
 	catch(InvalidArgumentException $error) {
 		$flash->setFlash($error->getMessage(), "session_error");

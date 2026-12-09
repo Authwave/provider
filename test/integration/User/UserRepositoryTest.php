@@ -73,6 +73,26 @@ class UserRepositoryTest extends TestCase {
 		self::assertFalse($users->validateSession($actor->deployment, $session->id, true));
 	}
 
+	public function testClientEnforcedSessionsKeepTheirLoginPolicyAndCannotBeRevokedRemotely():void {
+		$database = $this->adminDatabase();
+		$database->executeSql("insert into ApplicationSessionPolicy values ('app',300,15)");
+		$actor = $this->administrator($database);
+		$users = $this->adminRepository($database);
+		$session = $users->startManagedSession($actor, clientEnforced: true);
+		self::assertTrue($session->clientEnforced);
+		self::assertFalse($users->validateSession($actor->deployment, $session->id, true));
+		$apps = new ApplicationRepository($database, new Audit($database->queryCollection("audit")),
+			new DomainVerification());
+		$apps->saveSessionPolicy($actor, new \Authwave\Model\ApplicationSessionPolicy("app", 60, 5));
+		$record = $users->activeSessions($actor, "app")[0]->session;
+		self::assertTrue($record->clientEnforced);
+		self::assertSame($session->expiresAt->getTimestamp(), $record->expiresAt->getTimestamp());
+		self::assertSame(15, $record->idleTimeoutMinutes);
+		self::assertSame(0, $users->revokeAllSessions($actor, "app"));
+		$this->expectException(InvalidArgumentException::class);
+		$users->revokeSession($actor, "app", $session->id);
+	}
+
 	public function testRevokeAllSessions_isScopedAndPreservesLegacyEstimatesAndAdministratorSessions():void {
 		$database = $this->adminDatabase();
 		$actor = $this->administrator($database);

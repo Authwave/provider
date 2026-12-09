@@ -317,7 +317,8 @@ readonly class UserRepository {
 		}
 	}
 
-	public function startManagedSession(User $user, ?string $previousId = null):UserSession {
+	public function startManagedSession(User $user, ?string $previousId = null,
+		bool $clientEnforced = false):UserSession {
 		$policy = $this->applicationRepo
 			->getSessionPolicyByApplicationId($user->deployment->applicationId)
 			?? new ApplicationSessionPolicy($user->deployment->applicationId);
@@ -325,7 +326,7 @@ readonly class UserRepository {
 		$session = new UserSession((string)new Ulid(), $user->id, $now,
 			$policy->maximumLifetimeMinutes === 0 ? null
 				: $now->modify("+{$policy->maximumLifetimeMinutes} minutes"),
-			null, $now, $policy->idleTimeoutMinutes, true);
+			null, $now, $policy->idleTimeoutMinutes, true, $clientEnforced);
 		$connection = $this->database->getDriver()->getConnection();
 		$connection->beginTransaction();
 
@@ -341,7 +342,7 @@ readonly class UserRepository {
 			$this->database->queryCollection("user_session")->insert("managedCreate", [
 				"id" => $session->id, "userId" => $user->id, "createdAt" => $now,
 				"expiresAt" => $session->expiresAt, "lastActivityAt" => $now,
-				"idleTimeoutMinutes" => $policy->idleTimeoutMinutes,
+				"idleTimeoutMinutes" => $policy->idleTimeoutMinutes, "clientEnforced" => (int)$clientEnforced,
 			]);
 			$this->audit->create(Action::LOGIN_COMPLETED,
 				["deploymentId" => $user->deployment->id, "managed" => true], $user);
@@ -360,7 +361,8 @@ readonly class UserRepository {
 		$session = $this->getSessionById($identifier);
 		$user = $session === null ? null : $this->getById($session->userId);
 
-		if(!$session || !$session->managed || $user?->deployment->id !== $deployment->id
+		if(!$session || !$session->managed || $session->clientEnforced
+		|| $user?->deployment->id !== $deployment->id
 		|| $session->endedAt !== null) {
 			return false;
 		}
@@ -442,7 +444,8 @@ readonly class UserRepository {
 		$session = $this->getSessionById($identifier);
 		$user = $session === null ? null : $this->getById($session->userId);
 
-		if(!$session || $user?->deployment->applicationId !== $applicationId || !$session->managed) {
+		if(!$session || $user?->deployment->applicationId !== $applicationId
+		|| !$session->managed || $session->clientEnforced) {
 			throw new InvalidArgumentException("Choose a managed session belonging to this application.");
 		}
 
@@ -474,7 +477,7 @@ readonly class UserRepository {
 
 		try {
 			foreach($sessions as $entry) {
-				if(!$entry->session->managed) {
+				if(!$entry->session->managed || $entry->session->clientEnforced) {
 					continue;
 				}
 
@@ -609,7 +612,8 @@ readonly class UserRepository {
 			$ended === null ? null : new DateTimeImmutable($ended),
 			$row->getString("lastActivityAt") === null ? null
 				: new DateTimeImmutable($row->getString("lastActivityAt"), new DateTimeZone("UTC")),
-			$row->getInt("idleTimeoutMinutes"), $row->getBool("managed") ?? false);
+			$row->getInt("idleTimeoutMinutes"), $row->getBool("managed") ?? false,
+			$row->getBool("clientEnforced") ?? false);
 	}
 
 	public function getLatestAuthCode(string $userId): ?string {

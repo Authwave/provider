@@ -35,6 +35,7 @@ create table UserSession (
     id text primary key, userId text not null, createdAt text not null,
     expiresAt text, endedAt text,
     lastActivityAt text, idleTimeoutMinutes integer, managed integer not null default 0,
+    clientEnforced integer not null default 0,
     foreign key (userId) references User(id) on delete cascade
 );
 

@@ -1023,6 +1023,11 @@ JS), "The deployment badge must be above the main content and fit the viewport."
 		$this->productionClientLogin(true);
 	}
 
+	#[When('I start a client-enforced login on the production provider')]
+	public function clientEnforcedLogin():void {
+		$this->productionClientLogin(true, true);
+	}
+
 	private ?string $managedSessionId = null;
 
 	private function sessionUsers():\Authwave\User\UserRepository {
@@ -1059,12 +1064,12 @@ JS), "The deployment badge must be above the main content and fit the viewport."
 	}
 
 	#[When('I start a client login on the production provider')]
-	public function productionClientLogin(bool $managed = false):void {
+	public function productionClientLogin(bool $managed = false, bool $clientEnforced = false):void {
 		$database = new PDO("sqlite:" . getenv("BEHAT_DATABASE"));
 		$deployment = $database->query("select id, secret, providerHost from ApplicationDeployment where id = 'managed-development'")->fetch(PDO::FETCH_OBJ);
 		$iv = new \GT\Cipher\InitVector();
 		$payload = http_build_query(["action" => "login", "secretIv" => (string)new \GT\Cipher\InitVector(),
-			"sessionManagement" => $managed ? "1" : "0"]);
+			"sessionManagement" => $managed ? ($clientEnforced ? "2" : "1") : "0"]);
 		$message = new \GT\Cipher\Message\PlainTextMessage($payload, $iv);
 		$query = http_build_query([
 			"c" => (string)$message->encrypt(new \GT\Cipher\Key($deployment->secret)),

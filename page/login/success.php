@@ -71,23 +71,26 @@ function go(
 
 	if(!$developmentLogin) {
 		if($applications->getSessionPolicyByApplicationId($deployment->applicationId)?->hasLimits()
-		&& $loginSession->getDataKey("sessionManagement") !== "1") {
+		&& !in_array($loginSession->getDataKey("sessionManagement"), ["1", "2"], true)) {
 			throw new HttpBadRequest("Update the Authwave client to support session management.");
 		}
 
 		$cookieName = UserRepository::SESSION_COOKIE_PREFIX . $deployment->id;
 		$previousSession = $cookies->get($cookieName)?->getValue();
-		if($loginSession->getDataKey("sessionManagement") === "1") {
+		if(in_array($loginSession->getDataKey("sessionManagement"), ["1", "2"], true)) {
 			$clientSession = $loginSession->getClientSession();
 
-			if($clientSession !== null && !$userRepo->validateSession($deployment, $clientSession->id, false)) {
+			if($clientSession !== null && ($clientSession->clientEnforced
+				? !$clientSession->isActive(new \DateTimeImmutable("now"))
+				: !$userRepo->validateSession($deployment, $clientSession->id, false))) {
 				$loginSession->resetAuthentication();
 				$response->redirect("/login/");
 				return;
 			}
 
 			if($clientSession === null) {
-				$clientSession = $userRepo->startManagedSession($user, $previousSession);
+				$clientSession = $userRepo->startManagedSession($user, $previousSession,
+					$loginSession->getDataKey("sessionManagement") === "2");
 				$loginSession->setClientSession($clientSession);
 			}
 		}
@@ -104,6 +107,10 @@ function go(
 	if($clientSession?->managed) {
 		$userData["sessionId"] = $clientSession->id;
 		$userData["expiresAt"] = $clientSession->expiresAt?->getTimestamp() ?? 0;
+		$userData["authenticatedAt"] = $clientSession->createdAt->getTimestamp();
+		$userData["maximumLifetimeMinutes"] = $clientSession->expiresAt === null ? 0
+			: (int)(($clientSession->expiresAt->getTimestamp() - $clientSession->createdAt->getTimestamp()) / 60);
+		$userData["idleTimeoutMinutes"] = $clientSession->idleTimeoutMinutes ?? 0;
 	}
 
 	$userDataMessage = new PlainTextMessage(json_encode($userData, JSON_THROW_ON_ERROR), $secretIv);

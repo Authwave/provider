@@ -47,6 +47,14 @@ readonly class SecurityScore {
 				: "The production client URL does not use HTTPS.", $https ? 1 : -1, $settingsUrl);
 		}
 
+		$clientCount = count(array_filter($sessions,
+			fn(ActiveSession $entry) => $entry->session->clientEnforced));
+		if($clientCount > 0) {
+			$checks []= new SecurityCheck(
+				"Client-enforced sessions track idle activity locally and cannot be revoked immediately.",
+				0, "#sessions");
+		}
+
 		$legacyCount = count(array_filter($sessions,
 			fn(ActiveSession $entry) => !$entry->session->managed));
 
@@ -59,7 +67,7 @@ readonly class SecurityScore {
 		else {
 			$checks []= new SecurityCheck($sessions === []
 				? "No active sessions to assess."
-				: "All current sessions support remote revocation.", 0, "#sessions");
+				: "Provider-validated sessions support remote revocation.", 0, "#sessions");
 		}
 
 		$position = 3 + array_sum(array_map(fn(SecurityCheck $check) => $check->adjustment, $checks));

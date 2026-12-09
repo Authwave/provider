@@ -34,7 +34,7 @@ readonly class DashboardRepository {
 			if($ended = $row->getString("endedAt")) {
 				$end = min($end, (new DateTimeImmutable($ended, new DateTimeZone("UTC")))->getTimestamp());
 			}
-			if($row->getBool("managed")) {
+			if($row->getBool("managed") && !$row->getBool("clientEnforced")) {
 				$lastActivity = $row->getString("lastActivityAt");
 				$idle = $row->getInt("idleTimeoutMinutes");
 				if($idle === null || ($idle > 0 && $lastActivity === null)) {

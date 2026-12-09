@@ -86,3 +86,11 @@ Feature: Application session management
     When I reload the page
     Then the "maximumLifetimeMinutes" field should contain "0"
     And the "idleTimeoutMinutes" field should contain "0"
+
+  Scenario: Client-enforced sessions are estimates without remote revocation controls
+    When I start a client-enforced login on the production provider
+    And I sign in as the production customer
+    And I go to "/admin/security/"
+    Then I should see "Client-enforced · estimate"
+    And I should see "Tracked by application"
+    And I should not see "Revoke session"

@@ -464,40 +464,35 @@ Session management
 ------------------
 
 The Security page stores an application-wide maximum lifetime and idle timeout
-in `ApplicationSessionPolicy` (migrations 030 and 035). Both defaults are `0`,
-which disables the corresponding limit independently. Idle timeout may exceed
-maximum lifetime; the first enabled limit reached ends the session. Shorter
-positive limits also shorten existing managed sessions; increases only affect
-new sessions. Setting a limit to zero removes it from still-active sessions
-without reviving expired sessions. Every validation rechecks the current policy.
-Unlimited lifetime is stored as a null expiry and sent to clients as `expiresAt=0`.
-Provider administration logins and development previews do not create managed
-client sessions and are not affected by revocation.
+in `ApplicationSessionPolicy`. Both defaults are `0`, disabling that limit.
+Idle timeout and maximum lifetime are independent; whichever enabled limit is
+reached first requires authentication again.
 
-The active-session table can be filtered by deployment and shows sign-in, last
-activity and maximum expiry times in UTC. Older-client rows remain labelled as
-estimates and cannot be revoked remotely. Individual and bulk revocation require
-sudo plus a separate confirmation. Mutations and secret-free audit records commit
-together. Raw managed session identifiers and client secrets are not added to
-revocation or expiry audit records.
+The PHP client advertises `sessionManagement=2` in its encrypted login request.
+The provider returns `maximumLifetimeMinutes`, `idleTimeoutMinutes`, and
+`authenticatedAt` in the encrypted authentication response, alongside the user
+identity, session identifier and `expiresAt` (`0` for unlimited lifetime).
+The client stores this policy snapshot and its last interactive activity in its
+own server-side session. Construct `Authenticator` on protected application
+requests: it checks both deadlines locally, without calling the provider.
+Use `SessionActivity::BACKGROUND` for polling so it cannot reset the idle timer.
+On expiry, `isLoggedIn()` becomes false; calling `login()` starts a fresh
+password/security-code authentication flow. Replayed callbacks cannot restart
+an expired session or reset its timers. Older cached managed sessions without
+the encrypted timeout policy require a fresh login when upgrading the PHP client.
 
-The updated PHP client advertises `sessionManagement=1` inside its encrypted login
-request. Managed login responses include the session identifier and fixed expiry.
-On each protected request the client must construct `Authenticator`; it validates
-managed sessions through the signed JSON API at `/session/<deploymentId>/`.
-Both request and response are authenticated, responses are bound to a random
-request nonce, requests expire after 30 seconds, and responses cannot be cached.
-Revocation and shorter timeouts take effect on the next validation. Network or
-signature failures block authentication. Use HTTPS outside local development.
+Policy changes apply to these sessions on their next login. The provider does
+not receive ongoing activity and cannot immediately revoke local client sessions.
+Its session list and charts therefore treat these records as estimates and hide
+remote revocation controls for them. Provider administration logins and development
+previews are separate from application sessions. Applications can impose additional
+local limits of their own.
 
-Background handlers must construct `Authenticator` with `sessionActivity: \Authwave\SessionActivity::BACKGROUND`;
-they still validate revocation/expiry but do not renew idle time. Normal activity
-renews idle time without extending absolute expiry. Once a policy has been saved,
-subsequent non-preview logins from clients without session-management support are
-rejected, including logins that began before the policy was saved. Existing
-older-client sessions cannot be retroactively controlled: update those clients
-and require their users to sign in again. Other-language clients need to implement
-the same validation protocol before they can be used with an enabled policy.
+Migration 035 permits an unlimited expiry; migration 036 identifies client-enforced
+session records. Protocol-1 clients and their signed validation endpoint remain
+supported for compatibility. Their remote validation/revocation semantics apply
+only to those older sessions. Clients with no session-policy support cannot start
+new sessions when an enabled policy requires timeout enforcement.
 
 
 Login counts and latest failures come from audit records. The failures panel shows

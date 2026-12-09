@@ -119,9 +119,9 @@
 			<form method="post" class="form-fields stack compact" data-bind:action="sessionUrl" aria-label="Session policy">
 				<h3>Session limits</h3>
 				<label><span>Maximum session lifetime (minutes)</span><input type="number" name="maximumLifetimeMinutes" min="0" max="65535" required data-bind:value="maximumLifetimeMinutes" disabled data-bind:disabled="?!sessionSudoActive" /></label>
-				<p class="muted">Use 0 for no lifetime limit. Otherwise users must sign in again when this time passes, even while active.</p>
+				<p class="muted">Use 0 for no lifetime limit. Changes apply at the next login; existing client-enforced sessions keep their original limits.</p>
 				<label><span>Idle timeout (minutes)</span><input type="number" name="idleTimeoutMinutes" min="0" max="65535" required data-bind:value="idleTimeoutMinutes" disabled data-bind:disabled="?!sessionSudoActive" /></label>
-				<p class="muted">Time without activity in the application. Use 0 for no idle timeout. Shorter enabled limits affect existing managed sessions.</p>
+				<p class="muted">Time without activity in the application. Use 0 for no idle timeout. Application activity is tracked locally; background requests do not reset it.</p>
 				<div class="actions"><button type="submit" name="do" value="save_sessions" class="primary" disabled data-bind:disabled="?!sessionSudoActive">Save session settings</button></div>
 			</form>
 			<section class="stack session-activity" aria-labelledby="active-sessions-title">
@@ -137,7 +137,7 @@
 					</div>
 				</form>
 				<p><strong data-bind:text="managedSessionLabel"></strong> · <span data-bind:text="sessionScopeTitle"></span>. Times are UTC.</p>
-				<p class="muted">Sessions from older clients are estimates and cannot be revoked remotely. Update those clients and ask their users to sign in again. Saving a policy blocks subsequent sign-ins from older clients.</p>
+				<p class="muted">Client-enforced session records are estimates: activity and idle expiry are tracked by the application. They cannot be revoked immediately from the provider. Revocation controls apply only to older clients that validate sessions with the provider.</p>
 				<div class="table-scroll" tabindex="0" role="region" aria-label="Active sessions table" hidden data-bind:hidden="?!hasSessions"><table class="session-table">
 					<caption class="visually-hidden">Application user sessions</caption>
 					<thead><tr><th scope="col">User</th><th scope="col">Deployment</th><th scope="col">Signed in</th><th scope="col">Last activity</th><th scope="col">Maximum expiry</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
@@ -150,7 +150,7 @@
 				<form id="revoke-all-sessions" method="post" data-bind:action="sessionUrl"><input type="hidden" name="sessionId" value="all" /><div class="actions"><button type="submit" name="do" value="confirm_revoke" disabled data-bind:disabled="?!canRevokeSessions">Revoke all managed sessions</button></div></form>
 				<section id="session-confirmation" class="notice stack" hidden data-bind:hidden="?!showSessionConfirmation" aria-labelledby="session-confirmation-title">
 					<h3 id="session-confirmation-title" data-bind:text="sessionConfirmationTitle"></h3>
-					<p>Users will need to sign in again. This takes effect when their application next validates the session.</p>
+					<p>Users will need to sign in again. This applies to clients that validate sessions with the provider; client-enforced sessions are unaffected.</p>
 					<form method="post"><input type="hidden" name="confirmRevoke" data-bind:value="confirmSession" /><div class="actions"><button type="submit" name="do" value="revoke_sessions" class="primary">Confirm revocation</button><a class="control" data-bind:href="sessionUrl">Cancel</a></div></form>
 				</section>
 			</section>

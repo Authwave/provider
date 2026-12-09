@@ -254,6 +254,43 @@ class LoginDesignTest extends TestCase {
 		self::assertSame(["id" => "test-user", "email" => "test@example.test"], json_decode((string)$data, true));
 	}
 
+	#[\PHPUnit\Framework\Attributes\DataProvider("localSessionPolicies")]
+	public function testClientEnforcedLoginEncryptsBothLimitsWithoutValidatingRemotely(int $maximum, int $idle):void {
+		$this->users = $this->createMock(UserRepository::class);
+		$this->users->method("get")->willReturn($this->user);
+		$started = new \DateTimeImmutable("now", new \DateTimeZone("UTC"));
+		$session = new \Authwave\Model\UserSession("local-session", $this->user->id, $started,
+			$maximum === 0 ? null : $started->modify("+$maximum minutes"),
+			lastActivityAt: $started, idleTimeoutMinutes: $idle, managed: true, clientEnforced: true);
+		$this->users->expects(self::once())->method("startManagedSession")
+			->with($this->user, null, true)->willReturn($session);
+		$this->users->expects(self::never())->method("validateSession");
+		$view = new View("login/success");
+		$iv = new InitVector();
+		$this->login->setState(LoginState::LOGGED_IN);
+		$this->login->setData(["secretIv" => (string)$iv, "sessionManagement" => "2"]);
+		$this->call("success", "go", new Input(["debug" => "1"]), $this->response, $view->binder,
+			$this->login, $this->users, $this->session, $this->audit,
+			new AdminAccess($this->createStub(\GT\Database\Query\QueryCollection::class)),
+			$this->createStub(Request::class), $this->createStub(ApplicationRepository::class),
+			$this->createStub(\GT\Cookie\CookieHandler::class));
+		$uri = $view->document->querySelector("main p a")->getAttribute("href");
+		parse_str(parse_url($uri, PHP_URL_QUERY), $query);
+		$data = json_decode((string)(new EncryptedMessage($query["AUTHWAVE_RESPONSE_DATA"], $iv))
+			->decrypt(new Key($this->deployment->secret)), true);
+		self::assertSame($maximum, $data["maximumLifetimeMinutes"]);
+		self::assertSame($idle, $data["idleTimeoutMinutes"]);
+		self::assertSame($started->getTimestamp(), $data["authenticatedAt"]);
+		self::assertSame($session->expiresAt?->getTimestamp() ?? 0, $data["expiresAt"]);
+	}
+
+	public static function localSessionPolicies():iterable {
+		yield "unlimited" => [0, 0];
+		yield "lifetime only" => [300, 0];
+		yield "idle only" => [0, 15];
+		yield "both limits" => [300, 15];
+	}
+
 	public function testAdminSuccessOffersBothDestinationsAndRetainsSession():void {
 		$this->session = $this->createMock(Session::class);
 		$this->response = $this->createMock(Response::class);

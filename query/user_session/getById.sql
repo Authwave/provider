@@ -6,7 +6,8 @@ select
 	endedAt,
 	lastActivityAt,
 	idleTimeoutMinutes,
-	managed
+	managed,
+	clientEnforced
 
 from
 	UserSession
