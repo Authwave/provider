@@ -271,6 +271,21 @@ class ApplicationRepositoryTest extends TestCase {
 		self::assertSame("#ffffff", $this->store->getById("foreign")->getThemes()[0]->colours["primary"]);
 	}
 
+	public function testSaveBranding_noColourUsesThemeDefaultsWithoutResettingThemeOrCss():void {
+		$this->store->saveBranding($this->actor, "mine", "#1570EF");
+		$css = ".auth-heading { letter-spacing: 1px; }";
+		$this->store->saveBranding($this->actor, "mine", "", "GitHub", $css);
+		$themes = $this->store->get($this->actor, "mine")->getThemes();
+		self::assertCount(2, $themes);
+		foreach($themes as $theme) {
+			self::assertSame("GitHub", $theme->colours["uiTheme"]);
+			self::assertSame($css, $theme->colours["cssOverrides"]);
+			self::assertArrayNotHasKey("primary", $theme->colours);
+			self::assertArrayNotHasKey("buttonPrimaryText", $theme->colours);
+			self::assertSame("", $theme->toCss());
+		}
+	}
+
 	public function testSaveBranding_rejectsAnotherAdministratorsApplication():void {
 		$this->expectException(HttpNotFound::class);
 		$this->store->saveBranding($this->actor, "foreign", "#1570EF");

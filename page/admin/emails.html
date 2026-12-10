@@ -101,10 +101,10 @@
 				<p role="alert" hidden data-bind:hidden="?!smtpError" data-bind:text="smtpError"></p>
 				<form method="post" class="form-fields stack compact" data-bind:action="smtpUrl" aria-label="Custom SMTP settings">
 					<label class="checkbox-field"><input type="checkbox" name="smtpEnabled" value="yes" data-bind:checked="?smtpEnabled" /><span>Use custom SMTP details</span></label>
-					<fieldset class="stack compact" data-enable-when="smtpEnabled" data-keep-visible disabled data-bind:disabled="?!smtpEnabled">
+					<fieldset class="stack compact" data-enable-when="smtpEnabled" data-keep-visible>
 						<legend>SMTP details</legend>
-						<label><span>SMTP host</span><input type="text" name="smtpHost" maxlength="253" required data-bind:value="smtpHost" /></label>
-						<label><span>Port</span><input type="number" name="smtpPort" min="1" max="65535" required data-bind:value="smtpPort" /></label>
+						<label><span>SMTP host</span><input type="text" name="smtpHost" maxlength="253" data-required-when-enabled data-bind:value="smtpHost" /></label>
+						<label><span>Port</span><input type="number" name="smtpPort" min="1" max="65535" data-required-when-enabled data-bind:value="smtpPort" /></label>
 						<label><span>Username</span><input type="text" name="smtpUsername" maxlength="256" autocomplete="off" data-bind:value="smtpUsername" /></label>
 						<label><span>Password (leave empty to keep saved value)</span><input type="password" name="smtpPassword" maxlength="4096" autocomplete="new-password" /></label>
 					</fieldset>

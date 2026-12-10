@@ -14,6 +14,9 @@ readonly class LoginBranding {
 		ApplicationDeployment $deployment
 	): void {
 		$application = $deployment->application;
+		$flairTheme = ($application->getThemes()[0] ?? null)?->flairTheme() ?? "bright";
+		$document->documentElement->setAttribute("data-flair-theme", $flairTheme);
+		$document->documentElement->setAttribute("data-application-flair-theme", $flairTheme);
 		$this->bindIdentity($binder, $deployment);
 		$binder->bindKeyValue("title", "{$application->name} - Login");
 		$binder->bindKeyValue("deploymentName", $deployment->title);

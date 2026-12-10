@@ -73,6 +73,10 @@ readonly class ApplicationTheme {
 		return ($luminance + .05) / .05 >= 1.05 / ($luminance + .05) ? "#000000" : "#FFFFFF";
 	}
 
+	public function flairTheme():string {
+		return ($this->colours["uiTheme"] ?? null) === "GitHub" ? "github" : "bright";
+	}
+
 	public function toCss(): string {
 		$declarations = [];
 		foreach (self::COLOUR_PROPERTIES as $key => $property) {
@@ -89,7 +93,7 @@ readonly class ApplicationTheme {
 			return "";
 		}
 
-		return ':root[data-flair-theme="bright"]'
+		return ':root[data-flair-theme="' . $this->flairTheme() . '"]'
 			. "[data-color-scheme=\"{$this->colourScheme}\"] { "
 			. implode(" ", $declarations) . " }";
 	}

@@ -835,6 +835,12 @@ body.dir--admin {
 		&:has(:checked) span { outline: 2px solid var(--swatch); outline-offset: 3px; }
 		&:has(:focus-visible) span { outline: 3px solid var(--theme-focus-color); outline-offset: 3px; }
 	}
+	.branding-layout .branding-swatch-none span {
+		display: grid; place-items: center; color: #333; font-size: 1.5rem; line-height: 1;
+	}
+	.branding-layout .branding-swatch-none:has(:checked) span {
+		outline-color: var(--theme-color-text);
+	}
 	.branding-custom-colour {
 		display: flex; flex-wrap: wrap; gap: .75rem; align-items: center;
 		input[type="color"] { inline-size: 2.5rem; block-size: 2.5rem; border-radius: 50%; padding: 0; overflow: hidden; cursor: pointer; }

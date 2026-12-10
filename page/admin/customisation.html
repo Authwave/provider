@@ -6,16 +6,16 @@
 		<form method="post" enctype="multipart/form-data" class="stack branding-controls" data-branding-form>
 			<section class="settings-panel stack">
 				<h2>Brand logo</h2>
-				<p class="muted">PNG, JPG, GIF, WebP or AVIF, up to 2 MB.</p>
+				<p class="muted">PNG, JPG, GIF, WebP, AVIF or static SVG, up to 2 MB.</p>
 				<div class="branding-logo-fields">
 					<div class="stack compact" data-logo-field="brandLogo">
-						<label><span>Logo</span><input type="file" name="brandLogo" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" /></label>
+						<label><span>Logo</span><input type="file" name="brandLogo" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml" /></label>
 						<div class="branding-logo-image"><img alt="Uploaded brand logo" data-bind:src="brandLogo" data-logo-image /></div>
 						<input type="hidden" name="delete_brandLogo" value="" />
 						<button type="button" class="branding-delete" data-delete-logo>Delete logo</button>
 					</div>
 					<div class="stack compact" data-logo-field="brandDarkLogo">
-						<label><span>Dark mode logo</span><input type="file" name="brandDarkLogo" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" /></label>
+						<label><span>Dark mode logo</span><input type="file" name="brandDarkLogo" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/svg+xml" /></label>
 						<div class="branding-logo-image dark"><img alt="Uploaded dark mode logo" data-bind:src="brandDarkLogo" data-logo-image /></div>
 						<input type="hidden" name="delete_brandDarkLogo" value="" />
 						<button type="button" class="branding-delete" data-delete-logo>Delete dark logo</button>
@@ -34,8 +34,9 @@
 					<label class="branding-swatch" style="--swatch:#C328D1"><input type="radio" name="colourPreset" value="#C328D1" aria-label="Purple" /><span></span></label>
 					<label class="branding-swatch" style="--swatch:#DD2590"><input type="radio" name="colourPreset" value="#DD2590" aria-label="Pink" /><span></span></label>
 					<label class="branding-swatch" style="--swatch:#E04F16"><input type="radio" name="colourPreset" value="#E04F16" aria-label="Orange" /><span></span></label>
+					<label class="branding-swatch branding-swatch-none" style="--swatch:#fff"><input type="radio" name="colourPreset" value="none" aria-label="None (theme default colours)" data-bind:checked="?brandColourNone" /><span aria-hidden="true">×</span></label>
 				</fieldset>
-				<div class="branding-custom-colour"><label for="brand-colour">Custom hex</label><input type="color" aria-label="Custom colour picker" data-brand-colour-picker /><input id="brand-colour" type="text" name="brandColour" data-bind:value="brandColour" pattern="#[0-9a-fA-F]{6}" maxlength="7" spellcheck="false" required /></div>
+				<div class="branding-custom-colour"><label for="brand-colour">Custom hex</label><input type="color" aria-label="Custom colour picker" data-brand-colour-picker /><input id="brand-colour" type="text" name="brandColour" data-bind:value="brandColour" pattern="#[0-9a-fA-F]{6}" maxlength="7" spellcheck="false" /></div>
 			</section>
 			<section class="settings-panel stack">
 				<h2>UI theme</h2>

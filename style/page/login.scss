@@ -27,10 +27,10 @@ body.dir--login {
 			display: block;
 			filter: var(--theme-brand-filter, grayscale(1));
 			&:not([src="/asset/default-logo.svg"]) { filter: none; }
-			inline-size: var(--authwave-size-login-logo);
-			max-inline-size: 100%;
+			inline-size: auto;
+			max-inline-size: min(100%, var(--authwave-size-login-logo));
 			block-size: auto;
-			max-block-size: var(--authwave-size-login-logo);
+			max-block-size: var(--authwave-size-login-logo-height);
 			margin-inline: auto;
 			margin-block-end: var(--authwave-space-topper);
 		}

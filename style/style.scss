@@ -49,6 +49,7 @@
 @use "../node_modules/flair/style/lib/flair";
 @use "../node_modules/flair/style/lib/theme/base";
 @use "../node_modules/flair/style/lib/theme/bright";
+@use "../node_modules/flair/style/lib/theme/github";
 @use "font/fira-mono";
 @use "font/inter";
 
@@ -89,6 +90,10 @@
 	@include base.base;
 	--theme-control-placeholder-opacity: .5;
 	--theme-control-placeholder-font-style: italic;
+
+	&[data-flair-theme="github"] {
+		@include github.github;
+	}
 
 	&[data-flair-theme="bright"] {
 		@include bright.bright;

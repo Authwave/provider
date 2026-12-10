@@ -17,7 +17,9 @@ catch {
 	// Login and explicit theme selection still work if browser storage is blocked.
 }
 const applyTheme = () => {
-	document.documentElement.dataset.flairTheme = theme;
+	const applicationTheme = document.documentElement.dataset.applicationFlairTheme;
+	document.documentElement.dataset.flairTheme = ["bright", "github"].includes(applicationTheme)
+		? applicationTheme : theme;
 };
 applyTheme();
 document.addEventListener("flux:after-render", applyTheme);

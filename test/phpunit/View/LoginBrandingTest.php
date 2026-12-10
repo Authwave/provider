@@ -48,4 +48,22 @@ class LoginBrandingTest extends TestCase {
 		yield "development" => ["other-deployment", "Development", true];
 		yield "no production selected" => [null, "Development", true];
 	}
+
+	public function testApply_selectsSavedGitHubThemeAndScopesBrandColoursToIt():void {
+		$theme = new \Authwave\Model\ApplicationTheme("light", [
+			"uiTheme" => "GitHub", "primary" => "#123456",
+		], "app");
+		$application = new Application("app", "My app", null, themes: [$theme]);
+		$deployment = new ApplicationDeployment("deployment", $application, "Production",
+			"secret", "client.test", "/");
+		$document = new HTMLDocument();
+		(new LoginBranding())->apply($document, $this->createStub(Binder::class), $deployment);
+
+		self::assertSame("github", $document->documentElement->getAttribute("data-flair-theme"));
+		self::assertSame("github", $document->documentElement->getAttribute("data-application-flair-theme"));
+		self::assertStringContainsString(':root[data-flair-theme="github"][data-color-scheme="light"]',
+			$document->querySelector("#application-theme")->textContent);
+		self::assertStringContainsString("--theme-color-primary: #123456",
+			$document->querySelector("#application-theme")->textContent);
+	}
 }

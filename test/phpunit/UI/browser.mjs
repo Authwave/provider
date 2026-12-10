@@ -113,6 +113,44 @@ try {
 			scriptsEnabled, "Autosave controls hide before Flux loads and remain available without JavaScript");
 	}
 	await send("Emulation.setScriptExecutionDisabled", {value: false});
+	responseFixtures.set("/github-login.html", {
+		html: (await readFile(join(temporary, "index.html"), "utf8"))
+			.replace('data-flair-theme="bright"', 'data-flair-theme="github" data-application-flair-theme="github"'),
+	});
+	for(const scriptsEnabled of [false, true]) {
+		await send("Emulation.setScriptExecutionDisabled", {value: !scriptsEnabled});
+		for(const mode of ["light", "dark"]) {
+			await send("Emulation.setEmulatedMedia", {features: [{name: "prefers-color-scheme", value: mode}]});
+			await send("Page.navigate", {url: `${origin}/github-login.html?flairTheme=base`});
+			await waitFor('location.pathname === "/github-login.html" && document.readyState === "complete"');
+			assert.equal(await evaluate("document.documentElement.dataset.flairTheme"), "github",
+				"Saved application theme must survive browser preferences");
+			assert.equal(await evaluate("getComputedStyle(document.body).color"),
+				mode === "light" ? "rgb(31, 35, 40)" : "rgb(230, 237, 243)",
+				"GitHub palette must render in both colour schemes with or without scripts");
+		}
+	}
+	await send("Emulation.setScriptExecutionDisabled", {value: false});
+	for(const width of [280, 1280]) {
+		await send("Emulation.setDeviceMetricsOverride", {width, height: 844, deviceScaleFactor: 1, mobile: width < 600});
+		await navigate("index");
+		for(const [imageWidth, imageHeight] of [[24, 24], [12, 24], [600, 100], [100, 600]]) {
+			const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${imageWidth}" height="${imageHeight}" viewBox="0 0 ${imageWidth} ${imageHeight}"><rect width="100%" height="100%" fill="red"/></svg>`;
+			const size = await evaluate(`(async () => {
+				const image = document.querySelector('.logo');
+				for(const source of image.parentElement.querySelectorAll('source')) source.remove();
+				image.src = ${JSON.stringify("data:image/svg+xml," + encodeURIComponent(svg))};
+				await image.decode();
+				const box = image.getBoundingClientRect();
+				return {width: box.width, height: box.height, available: image.closest('.auth-heading').clientWidth,
+					rem: parseFloat(getComputedStyle(document.documentElement).fontSize)};
+			})()`);
+			const scale = Math.min(1, 12 * size.rem / imageWidth, 6 * size.rem / imageHeight, size.available / imageWidth);
+			assert.ok(Math.abs(size.width - imageWidth * scale) < 1,
+				`Logo must fit without enlarging or distorting: ${imageWidth}x${imageHeight} at ${width}: ${JSON.stringify(size)}`);
+			assert.ok(Math.abs(size.height - imageHeight * scale) < 1, "Tall logos must respect the height limit");
+		}
+	}
 	for(const width of [280, 320, 390, 640, 1280]) {
 		await send("Emulation.setDeviceMetricsOverride", {width, height: 844, deviceScaleFactor: 1, mobile: width < 600});
 		for(const mode of ["light", "dark"]) {

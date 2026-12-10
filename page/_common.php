@@ -1,4 +1,5 @@
 <?php
+use Authwave\AuthUser;
 use Authwave\Crypto\ProviderUri;
 use Authwave\Admin\Onboarding\AdminProvider;
 use Authwave\Session\LoginSession;
@@ -20,9 +21,15 @@ use GT\Session\Session;
 use GT\Dom\HTMLDocument;
 use GT\Cookie\CookieHandler;
 
-function go_before(Audit $audit, Request $request, LoginSession $login,
-	UserRepository $users, AnonUser $anonymous, Sudo $sudo,
-	Response $response):void {
+function go_before(
+	UserRepository $users,
+	Audit $audit,
+	LoginSession $login,
+	AnonUser $anonymous,
+	Sudo $sudo,
+	Request $request,
+	Response $response,
+):void {
 	// Keep an audit trail of every request.
 	$audit->recordRequest($request, $login, $users, $anonymous);
 

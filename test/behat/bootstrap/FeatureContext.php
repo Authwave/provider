@@ -11,6 +11,69 @@ use Behat\Mink\Exception\ExpectationException;
 require_once dirname(__DIR__) . "/database/DatabaseState.php";
 
 class FeatureContext extends MinkContext {
+	#[When('I replace the main login logo with an SVG')]
+	public function uploadSvgLoginLogo():void {
+		$path = "/tmp/authwave-test-logo.svg";
+		file_put_contents($path, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24z" fill="#123456"/></svg>');
+		$this->getSession()->getPage()->attachFileToField("Logo", $path);
+	}
+
+	#[Then('the main login logo should be SVG with no old PNG')]
+	public function savedSvgLoginLogo():void {
+		$paths = glob("data/upload/managed/logo.*");
+		$this->expect(count($paths) === 1 && pathinfo($paths[0], PATHINFO_EXTENSION) === "svg",
+			"Replacing a logo must remove every previous format.");
+		$source = $this->assertSession()->elementExists("css", '[data-logo-field="brandLogo"] img')
+			->getAttribute("src");
+		$this->expect(str_ends_with($source, ".svg"), "The saved SVG must be displayed.");
+	}
+
+	#[Then('only the dark login logo should remain PNG')]
+	public function preservedDarkPngLogo():void {
+		$this->expect(count(glob("data/upload/managed/logo_dark.*.png")) === 1,
+			"Replacing the main logo must preserve the dark logo.");
+	}
+
+	#[When('I choose login brand colour :colour')]
+	public function chooseLoginBrandColour(string $colour):void {
+		$this->assertSession()->elementExists("css",
+			'input[name="colourPreset"][value="' . $colour . '"]')->getParent()->click();
+	}
+
+	#[Then('the login preview should use the GitHub default button colours')]
+	public function previewDefaultGitHubColours():void {
+		foreach(["light" => "rgb(31, 136, 61)", "dark" => "rgb(63, 185, 80)"] as $mode => $colour) {
+			$this->assertSession()->elementExists("css",
+				'input[name="previewMode"][value="' . $mode . '"]')->getParent()->click();
+			$this->expect($this->getSession()->wait(5000, '(() => {
+				const frame = document.querySelector("[data-login-preview]");
+				const button = frame.contentDocument?.querySelector("button.primary");
+				return button && frame.contentWindow.getComputedStyle(button).backgroundColor === '
+				. json_encode($colour) . ';
+			})()'), "No brand colour must preserve GitHub's default button in $mode mode.");
+		}
+	}
+
+	#[When('I choose login UI theme :theme')]
+	public function chooseLoginUiTheme(string $theme):void {
+		$this->assertSession()->elementExists("css",
+			'input[name="brandTheme"][value="' . $theme . '"]')->getParent()->click();
+	}
+
+	#[Then('the selected login UI theme should be :theme')]
+	public function selectedLoginUiTheme(string $theme):void {
+		$this->expect($this->getSession()->evaluateScript(
+			'document.querySelector("input[name=brandTheme]:checked")?.value') === $theme,
+			"The saved UI theme must be selected in the editor.");
+	}
+
+	#[Then('the login preview should use Flair theme :theme')]
+	public function previewFlairTheme(string $theme):void {
+		$this->expect($this->getSession()->wait(5000,
+			'document.querySelector("[data-login-preview]")?.contentDocument?.documentElement?.dataset.flairTheme === '
+			. json_encode($theme)), "The login preview must render the selected UI theme.");
+	}
+
 	#[When('I start a fresh browser session')]
 	public function freshBrowserSession():void {
 		$this->getSession()->reset();
@@ -198,7 +261,7 @@ class FeatureContext extends MinkContext {
 				for(const name of ["password", "email"]) {
 					const method = document.querySelector(`#authentication input[name="${name}"]`);
 					method.click();
-					if(!method.checked || method.disabled || method.getAttribute("aria-readonly") !== "true") return false;
+					if(!method.checked || !method.disabled) return false;
 				}
 				for(const region of document.querySelectorAll(".security-log-scroll:not([hidden])")) {
 					const maximum = parseFloat(getComputedStyle(region).maxBlockSize);
@@ -291,7 +354,9 @@ class FeatureContext extends MinkContext {
 	#[Then('the SMTP details should be :state')]
 	public function smtpDetailsState(string $state):void {
 		$enabled = $state === "enabled";
-		$expected = $enabled ? "false" : "true";
+		$this->expect($this->getSession()->getPage()->findField("smtpEnabled")->isChecked() === $enabled,
+			"The custom SMTP selection should be $state.");
+		$expected = !$enabled && getenv("BEHAT_JAVASCRIPT") === "1" ? "true" : "false";
 		$this->expect((bool)$this->getSession()->evaluateScript("(() => {
 			const group = document.querySelector('#smtp fieldset');
 			return group.disabled === $expected && !group.hidden;

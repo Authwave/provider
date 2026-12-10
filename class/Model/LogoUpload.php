@@ -1,0 +1,90 @@
+<?php
+namespace Authwave\Model;
+
+use DOMDocument;
+use DOMXPath;
+use ErrorException;
+use finfo;
+
+readonly class LogoUpload {
+	public function extension(string $path):?string {
+		set_error_handler(function(int $severity, string $message):never {
+			throw new ErrorException($message, 0, $severity);
+		});
+		try {
+			return $this->inspect($path);
+		}
+		catch(ErrorException) {
+			return null;
+		}
+		finally {
+			restore_error_handler();
+		}
+	}
+
+	private function inspect(string $path):?string {
+		$mime = (new finfo(FILEINFO_MIME_TYPE))->file($path);
+		$info = str_starts_with($mime ?: "", "image/") && $mime !== "image/svg+xml"
+			? getimagesize($path) : false;
+		if($info) {
+			return match($info["mime"]) {
+				"image/png" => "png", "image/jpeg" => "jpg", "image/gif" => "gif",
+				"image/webp" => "webp", "image/avif" => "avif", default => null,
+			};
+		}
+		$xml = file_get_contents($path);
+		if($xml === false || stripos($xml, "<!DOCTYPE") !== false) {
+			return null;
+		}
+		$document = new DOMDocument();
+		if(!$document->loadXML($xml, LIBXML_NONET)
+		|| $document->documentElement?->localName !== "svg"
+		|| $document->documentElement->namespaceURI !== "http://www.w3.org/2000/svg") {
+			return null;
+		}
+		$xpath = new DOMXPath($document);
+		if($xpath->evaluate("count(//processing-instruction())") > 0) {
+			return null;
+		}
+		return $this->isPassiveSvg($document) ? "svg" : null;
+	}
+
+	private function isPassiveSvg(DOMDocument $document):bool {
+		$elements = ["svg", "g", "defs", "path", "rect", "circle", "ellipse", "line",
+			"polyline", "polygon", "text", "tspan", "title", "desc", "linearGradient",
+			"radialGradient", "stop", "clipPath", "mask", "pattern", "symbol", "use", "style"];
+		foreach($document->getElementsByTagName("*") as $element) {
+			if($element->namespaceURI !== "http://www.w3.org/2000/svg"
+			|| !in_array($element->localName, $elements, true)) {
+				return false;
+			}
+			if($element->localName === "style"
+			&& !$this->isPassiveAttribute("style", $element->textContent)) {
+				return false;
+			}
+			foreach($element->attributes as $attribute) {
+				if(!$this->isPassiveAttribute($attribute->localName, $attribute->value)) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	private function isPassiveAttribute(string $name, string $value):bool {
+		if(str_starts_with(strtolower($name), "on") || $name === "base"
+		|| ($name === "href" && !preg_match('/^#[\w:.-]+$/D', $value))) {
+			return false;
+		}
+		if(str_contains($value, "\\") || stripos($value, "@import") !== false) {
+			return false;
+		}
+		preg_match_all('/url\s*\(([^)]*)\)/i', $value, $references);
+		foreach($references[1] as $reference) {
+			if(!preg_match('/^#[\w:.-]+$/D', trim($reference, " \t\n\r\"'"))) {
+				return false;
+			}
+		}
+		return true;
+	}
+}

@@ -90,9 +90,9 @@ Feature: Deployment domain verification
     And I press "Save application settings"
     Then deployment "Development" should have a "Production" badge
     And the setup step "Enable production mode" should be "checked"
-    And the account setup should show 3 of 7 complete
+    And the account setup should show 4 of 7 complete
     When I go to "/admin/security/?application=managed"
-    Then the security grade should be "B"
+    Then the security grade should be "A"
     And I should see "The production deployment's domain is verified."
     When I go to "/admin/applications/managed/"
     And I select "None" from "Production deployment"
@@ -104,13 +104,13 @@ Feature: Deployment domain verification
     When I select "Development" from "Production deployment"
     And I press "Save application settings"
     When I go to "/admin/security/?application=managed"
-    Then the security grade should be "C"
+    Then the security grade should be "B"
     When I go to "/admin/applications/managed/"
     And I open the domain verification instructions for deployment "Development"
     And I start checking the deployment domain
     Then deployment "Development" should show domain status "Domain verified"
     When I go to "/admin/security/?application=managed"
-    Then the security grade should be "B"
+    Then the security grade should be "A"
 
   Scenario: A new deployment reuses verification for the same Authwave hostname
     When I open the domain verification instructions for deployment "Development"

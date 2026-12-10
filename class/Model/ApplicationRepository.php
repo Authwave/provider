@@ -6,19 +6,19 @@ use Authwave\Security\Action;
 use Authwave\Security\AnonUser;
 use Authwave\Security\Audit;
 use Authwave\Security\DomainVerification;
-use GT\Database\Database;
-use Throwable;
-use DateTimeImmutable;
-use DateTimeZone;
-use Authwave\Model\User;
 use Authwave\Admin\Application\{ApplicationName, DeploymentData, ManagedApplication};
-use Closure;
+use GT\Database\Database;
 use GT\Ulid\Ulid;
-use InvalidArgumentException;
-use UnexpectedValueException;
 use GT\Http\ResponseStatusException\ClientError\HttpNotFound;
 use GT\Database\Result\Row;
 use GT\Http\Uri;
+use RuntimeException;
+use Throwable;
+use DateTimeImmutable;
+use DateTimeZone;
+use Closure;
+use InvalidArgumentException;
+use UnexpectedValueException;
 
 readonly class ApplicationRepository {
 	public function __construct(
@@ -299,7 +299,7 @@ readonly class ApplicationRepository {
 	*/
 	public function saveBranding(User $actor, string $applicationId, ?string $colour,
 		string $theme = "Authwave", string $css = ""):void {
-		if(($colour !== null && !preg_match('/^#[0-9a-f]{6}$/iD', $colour))
+		if(($colour !== null && $colour !== "" && !preg_match('/^#[0-9a-f]{6}$/iD', $colour))
 		|| !in_array($theme, ["Authwave", "GitHub", "Teams", "Custom"], true)
 		|| strlen($css) > 32768 || str_contains($css, "<")) {
 			throw new InvalidArgumentException(
@@ -317,9 +317,15 @@ readonly class ApplicationRepository {
 							$colours = $existing->colours;
 						}
 					}
-					$colours = array_replace($colours, ["primary" => $colour,
-						"uiTheme" => $theme, "cssOverrides" => $css,
-						"buttonPrimaryText" => ApplicationTheme::contrastingText($colour)]);
+					if($colour === "") {
+						$colours = [];
+					}
+					unset($colours["primary"], $colours["buttonPrimaryText"]);
+					$colours = array_replace($colours, ["uiTheme" => $theme, "cssOverrides" => $css]);
+					if($colour !== "") {
+						$colours["primary"] = $colour;
+						$colours["buttonPrimaryText"] = ApplicationTheme::contrastingText($colour);
+					}
 					$queries->insert("create", ["applicationId" => $applicationId,
 						"colourScheme" => $scheme, "colours" => json_encode($colours, JSON_THROW_ON_ERROR)]);
 				}
@@ -437,7 +443,7 @@ readonly class ApplicationRepository {
 				$this->removeDnsZone($before->providerHost);
 			}
 		}
-		catch(\RuntimeException $error) {
+		catch(RuntimeException $error) {
 			throw new DeploymentProvisioningFailed($deployment, $error);
 		}
 		return $deployment;
@@ -560,11 +566,11 @@ readonly class ApplicationRepository {
 			if($application === null) {
 				continue;
 			}
-			foreach($application->getThemes() as $theme) {
-				if(array_filter($theme->colours)) {
-					return true;
-				}
+
+			if(array_any($application->getThemes(), fn($theme) => array_filter($theme->colours) !== [])) {
+				return true;
 			}
+
 			if(ApplicationLogo::getPath($application) !== null
 			|| ApplicationLogo::getPath($application, "logo_dark") !== null) {
 				return true;

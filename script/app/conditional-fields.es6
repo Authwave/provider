@@ -3,6 +3,9 @@ function updateConditionalFields(form) {
 		const control = form.elements.namedItem(group.dataset.enableWhen);
 		group.disabled = !control?.checked;
 		group.hidden = group.disabled && !group.hasAttribute("data-keep-visible");
+		for(const field of group.querySelectorAll("[data-required-when-enabled]")) {
+			field.required = !group.disabled;
+		}
 	}
 }
 
