@@ -53,9 +53,12 @@ readonly class LogoUpload {
 		$elements = ["svg", "g", "defs", "path", "rect", "circle", "ellipse", "line",
 			"polyline", "polygon", "text", "tspan", "title", "desc", "linearGradient",
 			"radialGradient", "stop", "clipPath", "mask", "pattern", "symbol", "use", "style"];
+		$editorNamespaces = ["http://www.inkscape.org/namespaces/inkscape",
+			"http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"];
 		foreach($document->getElementsByTagName("*") as $element) {
-			if($element->namespaceURI !== "http://www.w3.org/2000/svg"
-			|| !in_array($element->localName, $elements, true)) {
+			$isSvg = $element->namespaceURI === "http://www.w3.org/2000/svg";
+			if(($isSvg && !in_array($element->localName, $elements, true))
+			|| (!$isSvg && !in_array($element->namespaceURI, $editorNamespaces, true))) {
 				return false;
 			}
 			if($element->localName === "style"

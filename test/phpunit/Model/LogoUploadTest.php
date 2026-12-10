@@ -21,6 +21,11 @@ class LogoUploadTest extends TestCase {
 	public static function svgUploads():iterable {
 		$open = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">';
 		yield "vector logo" => [$open . '<path d="M0 0h24v24z" fill="#123456"/></svg>', "svg"];
+		$editor = '<sodipodi:namedview xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:zoom="80.125"/>';
+		yield "Inkscape editor metadata" => [$open . $editor . '<path d="M0 0h24v24z"/></svg>', "svg"];
+		yield "script inside editor metadata" => [$open . str_replace('/>', '><script>alert(1)</script></sodipodi:namedview>', $editor) . '</svg>', null];
+		yield "event handler on editor metadata" => [$open . str_replace('/>', ' onclick="alert(1)"/>', $editor) . '</svg>', null];
+		yield "foreign namespace" => [$open . '<html:script xmlns:html="http://www.w3.org/1999/xhtml">alert(1)</html:script></svg>', null];
 		yield "embedded colours" => [$open . '<style>.brand { fill: #123456; }</style><path class="brand" d="M0 0h24v24z"/></svg>', "svg"];
 		yield "internal gradient" => [$open . '<defs><linearGradient id="g"><stop stop-color="#fff"/></linearGradient></defs><path fill="url(#g)"/></svg>', "svg"];
 		yield "script" => [$open . '<script>alert(1)</script></svg>', null];
