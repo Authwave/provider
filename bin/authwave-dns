@@ -1,6 +1,6 @@
 #!/bin/bash
 # Add with `visudo -f /etc/sudoers.d/authwave-dns`:
-# www-data ALL=(root) NOPASSWD: /var/www/Authwave/provider/bin/authwave-dns
+# www-data ALL=(root) NOPASSWD: /etc/nginx/authwave/bin/authwave-dns
 # The script elevates itself with sudo; PHP needs no Docker group membership.
 set -eu
 
@@ -38,7 +38,7 @@ then
 fi
 if [ "$EUID" -ne 0 ]
 then
-	exec /usr/bin/sudo -n -- "$(/usr/bin/readlink -f -- "$0")" "$@"
+	exec /usr/bin/sudo -n -- /etc/nginx/authwave/bin/authwave-dns "$@"
 fi
 
 # Fix the environment, daemon and container; never load Compose from the checkout.
@@ -62,9 +62,9 @@ fi
 if [ "$1" = status ]
 then
 	echo running
-elif [ "$1" = addzone ]
+elif [ "$1" = addzone ] || [ "$1" = delzone ]
 then
-	docker exec "$container" /usr/sbin/nsd-control addzone "$2" authwave
+	docker exec "$container" /usr/local/bin/authwave-zone "$1" "$2"
 else
 	docker exec "$container" /usr/sbin/nsd-control "$1" "$2"
 fi

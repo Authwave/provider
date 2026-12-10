@@ -1,0 +1,5 @@
+; Included by each generated zone; names are relative to that zone's origin.
+@ IN NS ns1.authwave.com.
+@ IN NS ns2.authwave.com.
+@ IN A 67.207.70.225
+authwave-confirmation IN TXT "dev-2611"

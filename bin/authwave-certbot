@@ -1,0 +1,30 @@
+#!/bin/bash
+# Install as root:root, mode 0755, at /usr/local/sbin/authwave-certbot.
+# Certbot invokes this as root; deliberately no sudo or writable checkout dependency.
+set -eu
+export PATH=/usr/bin:/bin
+[[ "$EUID" -eq 0 && "$#" -eq 1 ]] || exit 2
+case "$1" in
+auth | cleanup) ;;
+*) exit 2 ;;
+esac
+domain=${CERTBOT_IDENTIFIER:-${CERTBOT_DOMAIN:-}}
+[[ -n "$domain" ]] || { echo 'Certbot must supply a domain identifier.' >&2; exit 2; }
+# Some ACME clients pass a wildcard prefix; its challenge belongs in the base zone.
+domain=${domain#\*.}
+validation=${CERTBOT_VALIDATION:?Certbot must supply CERTBOT_VALIDATION}
+container=authwave-dns-nsd-1
+zone() {
+	/usr/bin/env -i PATH=/usr/bin:/bin HOME=/root /usr/bin/docker \
+		--host unix:///var/run/docker.sock exec "$container" \
+		/usr/local/bin/authwave-zone "$@"
+}
+if [ "$1" = cleanup ]; then
+	zone acme-remove "$domain" "$validation"
+else
+	if ! zone acme-add "$domain" "$validation" || ! zone acme-wait "$domain" "$validation"; then
+		# Certbot may not call cleanup after a failed auth hook.
+		zone acme-remove "$domain" "$validation" || true
+		exit 1
+	fi
+fi

@@ -1,0 +1,215 @@
+#!/usr/bin/python3
+"""Install portable nginx links and publish certificates for Authwave hosts."""
+
+import argparse
+import fcntl
+import grp
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+LINK = Path('/etc/nginx/authwave')
+SITE = Path('/etc/nginx/sites-enabled/authwave-provider')
+SOCKET = Path('/etc/nginx/authwave-php.sock')
+TLS = Path('/etc/nginx/authwave-tls')
+HELPER = Path('/usr/local/sbin/authwave-nginx')
+RENEW_HOOK = Path('/etc/letsencrypt/renewal-hooks/deploy/authwave-nginx')
+CERTBOT = Path('/etc/letsencrypt/live')
+LOCK = Path('/run/lock/authwave-nginx.lock')
+
+
+def run(*args):
+    return subprocess.run(args, check=True, capture_output=True, timeout=30).stdout
+
+
+def hostname(name):
+    if (len(name) > 253 or '.' not in name or re.fullmatch(r'[0-9.]+', name)
+            or not all(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?', label)
+                       for label in name.split('.'))):
+        raise ValueError('Supply a lowercase hostname without a port or wildcard')
+    return name
+
+
+def atomic_file(path, data, mode=0o644):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+    try:
+        temporary.chmod(mode)
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def reload_nginx():
+    run('/usr/sbin/nginx', '-t')
+    run('/usr/bin/systemctl', 'reload', 'nginx')
+
+
+def symlink(path, target):
+    if path.is_symlink() and path.readlink() == target:
+        return
+    if path.exists() or path.is_symlink():
+        raise ValueError(f'{path} already exists with a different target; inspect it first')
+    path.symlink_to(target)
+
+
+def setup(php_socket, worker_group):
+    repository = Path(__file__).resolve().parent.parent
+    configuration = repository / 'service/nginx/provider.conf'
+    if not configuration.is_file():
+        raise ValueError('Run install using bin/authwave-nginx from the repository checkout')
+    if not php_socket.is_absolute() or not php_socket.is_socket():
+        raise ValueError('Supply the absolute path of a running PHP-FPM Unix socket')
+    group = grp.getgrnam(worker_group)
+    # Preflight all links so a conflict leaves the existing installation intact.
+    links = [(LINK, repository), (SITE, LINK / 'service/nginx/provider.conf'),
+             (SOCKET, php_socket), (RENEW_HOOK, HELPER)]
+    for path, target in links:
+        if (path.exists() or path.is_symlink()) and not (
+                path.is_symlink() and path.readlink() == target):
+            raise ValueError(f'{path} already exists with a different target; inspect it first')
+    created = []
+    TLS.mkdir(exist_ok=True)
+    os.chown(TLS, 0, group.gr_gid)
+    TLS.chmod(0o750)
+    (repository / 'service/nginx/hosts').mkdir(exist_ok=True)
+    RENEW_HOOK.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        for path, target in links:
+            if not path.is_symlink():
+                symlink(path, target)
+                created.append(path)
+        reload_nginx()
+    except Exception:
+        for path in reversed(created):
+            path.unlink()
+        raise
+    # Copy the renewal helper outside the checkout, so its installed version is
+    # deliberate and root-owned. Rerun install after changing this script.
+    atomic_file(HELPER, Path(__file__).read_bytes(), 0o755)
+    print('Installed repository and PHP socket symlinks; nginx reloaded.')
+
+
+def hosts():
+    directory = LINK / 'service/nginx/hosts'
+    if not directory.is_dir() or not TLS.is_dir():
+        raise ValueError('Install the nginx service first')
+    return directory
+
+
+def host_entry(name):
+    # DNS names can be longer than a filesystem filename once '.conf' is added.
+    filename = name if len(name) <= 240 else name[:200] + '-' + hashlib.sha256(name.encode()).hexdigest()[:16]
+    return hosts() / f'{filename}.conf'
+
+
+def publish(name, lineage):
+    hostname(name)
+    mapping = host_entry(name)
+    certificate = (lineage / 'fullchain.pem').read_bytes()
+    private_key = (lineage / 'privkey.pem').read_bytes()
+    group = TLS.stat().st_gid
+    generation = Path(tempfile.mkdtemp(prefix=f'{name[:200]}-', dir=TLS))
+    old = mapping.read_bytes() if mapping.exists() else None
+    try:
+        os.chown(generation, 0, group)
+        generation.chmod(0o750)
+        atomic_file(generation / 'fullchain.pem', certificate, 0o640)
+        atomic_file(generation / 'privkey.pem', private_key, 0o640)
+        for path in generation.iterdir():
+            os.chown(path, 0, group)
+        # Validate the snapshot, not Certbot symlinks that could change mid-copy.
+        match = run('/usr/bin/openssl', 'x509', '-in', str(generation / 'fullchain.pem'),
+                    '-noout', '-checkhost', name)
+        # Some OpenSSL releases return success even when -checkhost reports a mismatch.
+        if b'does match certificate' not in match:
+            raise ValueError('Certificate does not cover the requested hostname')
+        run('/usr/bin/openssl', 'x509', '-in', str(generation / 'fullchain.pem'),
+            '-noout', '-checkend', '0')
+        certificate_key = run('/usr/bin/openssl', 'x509', '-in',
+                              str(generation / 'fullchain.pem'), '-pubkey', '-noout')
+        actual_key = run('/usr/bin/openssl', 'pkey', '-in',
+                         str(generation / 'privkey.pem'), '-pubout')
+        if certificate_key != actual_key:
+            raise ValueError('Certificate and private key do not match')
+        atomic_file(mapping, f'{name} {generation.name};\n'.encode())
+        reload_nginx()
+    except Exception:
+        if old is None:
+            mapping.unlink(missing_ok=True)
+        else:
+            atomic_file(mapping, old)
+        shutil.rmtree(generation)
+        raise
+    # Keep older generations for draining nginx workers. Never replace a live
+    # certificate/key pair separately during a handshake.
+    print(f'Published certificate and enabled {name}.')
+
+
+def disable(name):
+    hostname(name)
+    mapping = host_entry(name)
+    if not mapping.exists():
+        return
+    old = mapping.read_bytes()
+    mapping.unlink()
+    try:
+        reload_nginx()
+    except Exception:
+        atomic_file(mapping, old)
+        raise
+    print(f'Disabled {name}; certificate generations retained for existing workers.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='action', required=True)
+    install = commands.add_parser('install', help='Run from the repository as root')
+    install.add_argument('--php-socket', required=True, type=Path)
+    install.add_argument('--worker-group', default='www-data')
+    for action in ('enable', 'disable'):
+        commands.add_parser(action).add_argument('hostname', type=hostname)
+    commands.add_parser('deploy', help='Certbot deploy hook: refresh already enabled hosts')
+    arguments = sys.argv[1:]
+    if not arguments and os.environ.get('RENEWED_LINEAGE'):
+        arguments = ['deploy']
+    args = parser.parse_args(arguments)
+    if os.geteuid() != 0:
+        raise ValueError('Run as root')
+    with LOCK.open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if args.action == 'install':
+            setup(args.php_socket, args.worker_group)
+        elif args.action == 'enable':
+            publish(args.hostname, CERTBOT / args.hostname)
+        elif args.action == 'disable':
+            disable(args.hostname)
+        else:
+            lineage = Path(os.environ.get('RENEWED_LINEAGE', ''))
+            domains = os.environ.get('RENEWED_DOMAINS', '').split()
+            if not lineage.is_absolute() or not domains:
+                raise ValueError('deploy requires Certbot RENEWED_LINEAGE and RENEWED_DOMAINS')
+            for name in domains:
+                if name.startswith('*.'):
+                    continue
+                if host_entry(hostname(name)).is_file():
+                    publish(name, lineage)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
+        if isinstance(error, subprocess.CalledProcessError):
+            print(error.stderr.decode(errors='replace'), file=sys.stderr)
+        else:
+            print(str(error), file=sys.stderr)
+        sys.exit(1)

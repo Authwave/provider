@@ -1,0 +1,6 @@
+$ORIGIN {hostname}.
+$TTL 300
+@ IN SOA ns1.authwave.com. hostmaster.authwave.com. (
+    {serial} 3600 600 1209600 300 )
+$INCLUDE /etc/nsd/shared.zone
+; Temporary DNS-01 records below are managed by authwave-zone.

@@ -224,8 +224,13 @@ request auditing.
 Deployment domain verification
 ------------------------------
 
-For the Docker-based authoritative DNS server, reboot persistence, and the PHP
-domain provisioning workflow, see [container/nsd/README.md](container/nsd/README.md).
+For the Docker-based authoritative DNS server, persistent per-domain zones,
+Certbot DNS-01 hooks, and the PHP domain provisioning workflow, see
+[service/nsd/README.md](service/nsd/README.md).
+
+For the shared nginx server, checkout-independent symlink setup, PHP-FPM socket
+configuration and certificate publishing, see [service/nginx/README.md](service/nginx/README.md).
+The service layout and upgrade notes are in [service/README.md](service/README.md).
 
 Saved deployments classify `localhost` and IPv4 loopback addresses (`127.*`) as
 local, including hosts with ports. They need no DNS verification. Local and

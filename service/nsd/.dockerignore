@@ -3,3 +3,5 @@
 !nsd.conf
 !shared.zone
 !entrypoint.sh
+!zone.template
+!zone.py

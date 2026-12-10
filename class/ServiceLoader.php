@@ -164,7 +164,7 @@ class ServiceLoader extends DefaultServiceLoader {
 	public function loadSiteRepo():ApplicationRepository {
 		return new ApplicationRepository($this->container->get(Database::class),
 			$this->container->get(Audit::class), $this->container->get(DomainVerification::class),
-			new Nsd(dirname(__DIR__) . "/container/nsd"));
+			new Nsd(dirname(__DIR__) . "/service/nsd"));
 	}
 
 	public function loadCookieHandler():CookieHandler {
