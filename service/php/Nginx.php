@@ -28,6 +28,15 @@ class Nginx {
 		$links = [$r->path("alias") => $repository,
 			$r->path("site") => $r->path("alias") . "/service/nginx/provider.conf",
 			$r->path("socket") => $socket, $r->path("renewHook") => $r->path("nginxHelper")];
+		// Logos are stored outside www. Publish only the upload directory, using
+		// a relative link that also works for the separately configured admin host.
+		$r->directory("$repository/data/upload");
+		$r->directory("$repository/www/data");
+		$uploadLink = "$repository/www/data/upload";
+		if(!is_link($uploadLink)
+		|| realpath($uploadLink) !== realpath("$repository/data/upload")) {
+			$links[$uploadLink] = "../../data/upload";
+		}
 		foreach($links as $path => $target) {
 			$r->checkLink($path, $target);
 		}

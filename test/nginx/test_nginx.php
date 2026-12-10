@@ -84,6 +84,28 @@ Test::run("checkout-independent symlinks and static-file protections", function(
 	Test::check(str_contains($request($first, "/exposed.php")["output"], "404"));
 });
 
+Test::run("saved PNG logos remain accessible from the public upload URL", function()use($repository, $request, $first, $nginx, $socket):void {
+	$directory = "$repository/data/upload/logo-test";
+	mkdir($directory);
+	$png = base64_decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aX1kAAAAASUVORK5CYII=");
+	file_put_contents("$directory/logo.version.png", $png);
+	Test::same("../../data/upload", readlink("$repository/www/data/upload"));
+	Test::same(realpath("$repository/data/upload"), realpath("$repository/www/data/upload"));
+	Test::check(!is_link("$repository/www/data"));
+	foreach(range(1, 2) as $attempt) {
+		$result = $request($first, "/data/upload/logo-test/logo.version.png");
+		Test::same(0, $result["code"]);
+		Test::check(str_contains($result["output"], "200 OK"));
+		Test::check(str_contains($result["output"], "Content-Type: image/png"));
+		Test::same($png, explode("\r\n\r\n", $result["output"], 2)[1]);
+	}
+	// Existing build-generated absolute links are valid and must be retained.
+	unlink("$repository/www/data/upload");
+	symlink("$repository/data/upload", "$repository/www/data/upload");
+	$nginx->install($repository, $socket, "www-data");
+	Test::same("$repository/data/upload", readlink("$repository/www/data/upload"));
+});
+
 Test::run("separate SNI certificates preserve PHP hostname and complete URI", function()use($request, $first, $second):void {
 	foreach([$first, $second] as $name) {
 		$result = $request($name, "/login/?a=one%20two&b=3");

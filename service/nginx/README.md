@@ -37,6 +37,7 @@ PHP-FPM's socket exists, and creates:
 | `/etc/nginx/authwave` | Symlink to this checkout, wherever it is deployed |
 | `/etc/nginx/sites-enabled/authwave-provider` | Symlink to `/etc/nginx/authwave/service/nginx/provider.conf` |
 | `/etc/nginx/authwave-php.sock` | Symlink to the socket supplied with `--php-socket` |
+| `<checkout>/www/data/upload` | Relative symlink to `../../data/upload` for saved public logos |
 | `/usr/local/sbin/authwave-nginx` | Root-owned copy of the certificate publishing helper |
 | `/usr/local/lib/authwave/service/` | Root-owned standalone PHP service classes used by installed helpers |
 | `/etc/letsencrypt/renewal-hooks/deploy/authwave-nginx` | Symlink to the installed publishing helper |
@@ -60,6 +61,16 @@ because nginx loads repository configuration with the master process's privilege
 
 The socket's own permissions must allow nginx workers to connect. Its pool must
 also allow the provider's real checkout path in any PHP `open_basedir` settings.
+
+Uploaded logos are saved under `data/upload/` and displayed through
+`/data/upload/...` URLs. The installer links only that public directory into
+`www/data/upload`; it does not publish other application data. This works for
+the shared provider and any separate admin site using the same `www` root.
+Existing links resolving to the same upload directory are retained; conflicting
+files or directories are never overwritten. Keep `data/upload` writable by the
+PHP-FPM user, and rebuild this link if a deployment replaces the generated `www`
+directory. Rerunning the nginx installer repairs a missing link without changing
+upload ownership or modifying existing logos.
 
 There is no `AUTHWAVE_ROOT` environment variable to maintain. Rerun installation
 from the checkout after changing `bin/authwave-nginx` to refresh its installed
