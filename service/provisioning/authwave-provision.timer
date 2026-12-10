@@ -1,0 +1,10 @@
+[Unit]
+Description=Process pending Authwave deployments
+
+[Timer]
+OnBootSec=30s
+OnUnitInactiveSec=30s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

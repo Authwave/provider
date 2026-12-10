@@ -187,6 +187,21 @@ jobs:
           command: exec
           args: -- phpmd class/ text phpmd.xml
 
+  provider-services:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build NSD test image
+        run: docker build -f service/nsd/Dockerfile -t authwave-dns-dns01-test service
+      - name: Test DNS-01 and delegation checks
+        run: >-
+          docker run --rm --entrypoint /usr/bin/php -v "$PWD:/repo:ro"
+          authwave-dns-dns01-test /repo/test/dns/test_dns01.php
+      - name: Build nginx test image
+        run: docker build -t authwave-nginx-test test/nginx
+      - name: Test deployment queue through HTTPS activation
+        run: docker run --rm -v "$PWD:/repo:ro" authwave-nginx-test
+
   phpcs:
     runs-on: ubuntu-latest
     needs: [composer]

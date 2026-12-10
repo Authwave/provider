@@ -121,7 +121,7 @@ per-domain records are not currently supported.
 
 ## Certbot DNS-01 validation
 
-The image includes Python and dnspython for atomic zone updates and DNS checks.
+The image includes PHP CLI for locked, atomic zone updates and `dig` for DNS checks.
 Certbot itself runs on the host. No HTTP challenge location or port 80 is needed
 for DNS-01 validation. DNS must be publicly delegated to Authwave first, and
 the hostname must already be provisioned with the `authwave` pattern. The hooks
@@ -175,10 +175,11 @@ systemctl enable --now certbot.timer
 certbot renew --cert-name login.api.horse --dry-run
 ```
 
-These changes enable unattended DNS verification; saving a deployment still
-only provisions DNS. Initial certificate issuance and nginx certificate routing
-are separate steps. Configure nginx to use the issued certificate, and configure
-a Certbot deploy hook to validate and reload nginx after successful renewal.
+The DNS hooks enable unattended verification. Install the
+[provisioning worker](../provisioning/README.md) to also automate initial issuance
+and nginx activation when a deployment is saved; the shared nginx installer
+provides the renewal deploy hook. The commands in this section are useful for
+manual diagnostics when not using the worker.
 
 For diagnostics, these root-only container commands bypass the propagation wait:
 
@@ -193,26 +194,24 @@ Use the actual 43-character base64url validation value from Certbot. Do not add
 
 ## Deployment domain provisioning
 
-Saving a deployment runs `authwave-zone addzone <hostname>` inline, which creates
-its zone file and runs `nsd-control addzone <hostname> authwave`,
-using its Authwave host. Removing a deployment runs `delzone <hostname>` if no
-remaining deployment uses that hostname. Editing a host adds its replacement
-and removes the previous zone when it is no longer referenced. These commands
-run after the database transaction commits.
+With the provisioning worker installed, saving a deployment queues its Authwave
+host through `bin/authwave-dns`. Removing or changing a deployment queues removal
+of the old host only if no remaining deployment uses it. Queue writes run after
+the database transaction commits; DNS, Certbot and nginx work run asynchronously.
+The queue accepts work while Docker/NSD is unavailable, and the worker retries.
 
-Before each operation, the provider checks whether the Compose `nsd` service is
-running. If Docker is unavailable or the service is stopped, provisioning is
-skipped with a warning in the PHP application log, allowing local development
-without Docker. The helper prints the reason and exits with status 3. There is
-no queue, worker or additional migration. Skipped operations are not retried
-automatically; save a deployment again to provision its current hostname.
+Without the installed worker, the helper retains DNS-only inline provisioning
+for development. It creates the file and runs `nsd-control addzone <hostname>
+authwave`, or removes the registration/file on deletion. An unavailable Docker
+service exits with status 3 and logs a skipped operation; this development
+fallback has no automatic retries and performs no certificate issuance.
 
 Hostnames are lowercased, with optional ports and trailing dots removed. IPs,
 local/test names and the reserved Authwave nameserver zones are skipped. DNS
-command failures from a running service are reported; the database change has
-already committed. The deployment form still redirects to the saved deployment
-and shows a DNS provisioning warning. Correct the helper configuration and save
-the deployment again to retry; creating a duplicate deployment is unnecessary. Adding an existing zone accepts only the `authwave` pattern;
+or queue failures are reported after the database change has committed. The form
+redirects to the saved deployment and shows a setup warning. Correct the helper
+configuration and save again; creating a duplicate deployment is unnecessary.
+Adding an existing zone accepts only the `authwave` pattern;
 removing an absent zone is harmless.
 
 PHP calls `bin/authwave-dns`, which elevates itself with `sudo -n` through the
@@ -233,10 +232,9 @@ is needed. The helper targets the fixed container `authwave-dns-nsd-1`. Missing
 sudo permission is reported as an error rather than silently skipping provisioning. A host change skipped while
 NSD is stopped requires manual removal of the old zone, as does a skipped deletion.
 
-Verify domain still checks the delegation and confirmation records. Provisioning
-DNS does not configure web routing or HTTPS. After issuance, follow the
-[shared nginx setup](../nginx/README.md) to publish the certificate and enable
-its hostname; that setup also installs the nginx renewal deploy hook.
+Verify domain still checks delegation and confirmation records. Full automatic
+HTTPS setup additionally requires the [shared nginx setup](../nginx/README.md)
+and [provisioning worker](../provisioning/README.md).
 
 ## Local development
 
@@ -255,9 +253,9 @@ of invalid input, propagation checks and restart persistence without public ACME
 requests or published ports:
 
 ```sh
-docker build -t authwave-dns-dns01-test service/nsd
-docker run --rm --entrypoint /usr/bin/python3 \
-  -v "$PWD:/repo:ro" authwave-dns-dns01-test /repo/test/dns/test_dns01.py
+docker build -f service/nsd/Dockerfile -t authwave-dns-dns01-test service
+docker run --rm --entrypoint /usr/bin/php \
+  -v "$PWD:/repo:ro" authwave-dns-dns01-test /repo/test/dns/test_dns01.php
 ```
 
 ## References

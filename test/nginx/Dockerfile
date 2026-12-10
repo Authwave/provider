@@ -1,5 +1,5 @@
 FROM debian:trixie-slim
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends nginx openssl python3 \
+    && apt-get install -y --no-install-recommends nginx openssl php-cli curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
-ENTRYPOINT ["/usr/bin/python3", "/repo/test/nginx/test_nginx.py"]
+ENTRYPOINT ["/usr/bin/php", "/repo/test/nginx/test_nginx.php"]

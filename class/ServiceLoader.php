@@ -167,6 +167,10 @@ class ServiceLoader extends DefaultServiceLoader {
 			new Nsd(dirname(__DIR__) . "/service/nsd"));
 	}
 
+	public function loadProvisioningStatus():\Authwave\Dns\ProvisioningStatus {
+		return new \Authwave\Dns\ProvisioningStatus();
+	}
+
 	public function loadCookieHandler():CookieHandler {
 		$request = $this->container->get(ServerRequestInterface::class);
 		return new CookieHandler($request->getCookieParams());

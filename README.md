@@ -231,6 +231,9 @@ Certbot DNS-01 hooks, and the PHP domain provisioning workflow, see
 For the shared nginx server, checkout-independent symlink setup, PHP-FPM socket
 configuration and certificate publishing, see [service/nginx/README.md](service/nginx/README.md).
 The service layout and upgrade notes are in [service/README.md](service/README.md).
+Install the [provisioning worker](service/provisioning/README.md) to automatically
+queue DNS setup, DNS-01 certificate issuance and nginx activation when a public
+deployment is saved. Active setup status is shown alongside its Authwave host.
 
 Saved deployments classify `localhost` and IPv4 loopback addresses (`127.*`) as
 local, including hosts with ports. They need no DNS verification. Local and

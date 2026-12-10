@@ -78,8 +78,8 @@ readonly class ApplicationSettingsAction {
 		catch(DeploymentProvisioningFailed $error) {
 			$saved = $error->deployment;
 			$this->flash->setFlash(
-				"Deployment saved, but DNS provisioning failed. "
-				. "Check the DNS helper configuration and application log.",
+				"Deployment saved, but domain setup could not be queued. "
+				. "Check the provisioning service and application log, then save again.",
 				"deployment_warning");
 			Log::warning($error->getMessage());
 		}

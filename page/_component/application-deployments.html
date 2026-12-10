@@ -36,6 +36,7 @@
 						<label>
 							<span>Authwave host</span>
 							<input name="providerHost" required maxlength="256" placeholder="login.example.com" data-bind:value="@" pattern="^[A-Za-z0-9]+(?:[.\-][A-Za-z0-9]+)*(?::[0-9]{1,5})?$" title="Enter a hostname such as localhost or account.example.com, with an optional numeric port." />
+							<small class="https-provisioning-status" role="status" aria-live="polite" data-bind:id="httpsStatusId" hidden data-bind:hidden="?!showHttpsStatus" data-bind:text="httpsStatus"></small>
 						</label>
 						<div class="field domain-verification" data-bind:id="verificationId" aria-live="polite">
 							<span class="field-label">Domain verification</span>

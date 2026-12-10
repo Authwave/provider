@@ -1,0 +1,22 @@
+#!/usr/bin/php
+<?php
+$library = dirname(__DIR__) . "/service/php";
+if(!is_dir($library)) $library = "/usr/local/lib/authwave/service";
+require_once "$library/Runtime.php";
+require_once "$library/Zone.php";
+set_error_handler(static function(int $severity, string $message, string $file, int $line):never {
+    throw new ErrorException($message, 0, $severity, $file, $line);
+});
+try {
+    if(in_array($argv[1] ?? "", ["--help", "-h"], true)) {
+        echo "authwave-zone prepare | addzone HOST | delzone HOST | check-delegation HOST | acme-add HOST TOKEN | acme-remove HOST TOKEN | acme-wait HOST TOKEN\n";
+        exit(0);
+    }
+    \Authwave\Service\Runtime::root();
+    $service = new \Authwave\Service\Zone(new \Authwave\Service\Runtime());
+    exit($service->main(array_slice($argv, 1)));
+}
+catch(Throwable $error) {
+    fwrite(STDERR, $error->getMessage() . "\n");
+    exit(1);
+}

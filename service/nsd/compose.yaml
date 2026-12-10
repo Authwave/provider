@@ -2,7 +2,9 @@ name: authwave-dns
 
 services:
   nsd:
-    build: .
+    build:
+      context: ..
+      dockerfile: nsd/Dockerfile
     restart: unless-stopped
     ports:
       - "${DNS_BIND_IP:-0.0.0.0}:${DNS_PORT:-53}:53/udp"

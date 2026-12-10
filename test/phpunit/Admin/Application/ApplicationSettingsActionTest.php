@@ -91,7 +91,7 @@ class ApplicationSettingsActionTest extends TestCase {
 			"providerHost" => "host.test", "clientHost" => "https://app.test", "clientLoginPath" => "/",
 			"emailPrefix" => "security", "emailReplyTo" => "support@example.test"]),
 			$this->request(), $response, $this->form());
-		self::assertStringContainsString("DNS provisioning failed", $messages["deployment_warning"]);
+		self::assertStringContainsString("domain setup could not be queued", $messages["deployment_warning"]);
 		self::assertSame("saved", $messages["saved_deployment"]);
 		self::assertSame("Deployment saved.", $messages["deployment_success"]);
 	}

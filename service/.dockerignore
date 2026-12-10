@@ -1,0 +1,13 @@
+*
+!nsd/
+nsd/**
+!nsd/Dockerfile
+!nsd/nsd.conf
+!nsd/shared.zone
+!nsd/zone.template
+!nsd/zone
+!nsd/entrypoint.sh
+!php/
+php/**
+!php/Runtime.php
+!php/Zone.php

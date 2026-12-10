@@ -1,0 +1,11 @@
+[Unit]
+Description=Provision Authwave deployment DNS and HTTPS
+Wants=network-online.target
+After=network-online.target docker.service nginx.service
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/sbin/authwave-provision run
+TimeoutStartSec=infinity
+UMask=0022

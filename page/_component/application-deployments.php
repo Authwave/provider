@@ -3,6 +3,7 @@ use Authwave\Admin\Application\ApplicationSettingsAction;
 use Authwave\Admin\Onboarding\AdminArea;
 use Authwave\Model\{Application, ApplicationDeployment, ApplicationRepository};
 use Authwave\Session\FlashSession;
+use Authwave\Dns\ProvisioningStatus;
 use Authwave\Security\{DomainVerification, Audit, Action};
 use GT\DomTemplate\Binder;
 use GT\Input\Input;
@@ -14,8 +15,18 @@ use GT\Http\ResponseStatusException\ClientError\HttpNotFound;
 
 function go(Binder $binder, Application $application, ApplicationRepository $applications,
 	AdminArea $area, Input $input, Request $request, FlashSession $flash, DomainVerification $domains,
-	Response $response, Audit $audit):void {
+	Response $response, Audit $audit, ProvisioningStatus $provisioning):void {
 	$deployments = $applications->deployments($area->administrator(), $application->id);
+	$verifiedReadyHost = false;
+	foreach($deployments as $deployment) {
+		if(!$deployment->domainVerified && $provisioning->forHost($deployment->providerHost)["ready"]) {
+			$verifiedReadyHost = $applications->verifyDeployment($area->administrator(),
+				$application->id, $deployment->id) || $verifiedReadyHost;
+		}
+	}
+	if($verifiedReadyHost) {
+		$deployments = $applications->deployments($area->administrator(), $application->id);
+	}
 	$ids = array_map(fn(ApplicationDeployment $deployment):string => $deployment->id, $deployments);
 	$apiKeys = array_combine($ids, array_map(fn(ApplicationDeployment $deployment):string => $deployment->getApiKey(), $deployments));
 	$verify = $input->get("verify", Input::DATA_QUERYSTRING);
@@ -55,7 +66,7 @@ function go(Binder $binder, Application $application, ApplicationRepository $app
 	$deployments []= new ApplicationDeployment("", $application, "", "", "", "/", emailPrefix: "security");
 
 	$binder->bindListCallback($deployments, function(Element $item, array $fields)use(
-		$binder, $input, $submitted, $submittedId, $error, $opened, $domains, $application, $request, $verify, $apiKeys,
+		$binder, $input, $submitted, $submittedId, $error, $opened, $domains, $application, $request, $verify, $apiKeys, $provisioning,
 	):array {
 		$id = $fields["id"];
 		$isNew = $id === "";
@@ -85,6 +96,17 @@ function go(Binder $binder, Application $application, ApplicationRepository $app
 		$binder->bindKeyValue("verificationHelpId", "domain-help-" . ($isNew ? "new" : $id), $item);
 		$binder->bindKeyValue("verificationFormId", "domain-check-" . ($isNew ? "new" : $id), $item);
 		$binder->bindKeyValue("domainStatus", $status, $item);
+		$https = $provisioning->forHost($fields["providerHost"]);
+		$binder->bindKeyValue("httpsStatus", $https["message"], $item);
+		$binder->bindKeyValue("showHttpsStatus", !$isNew && $https["visible"], $item);
+		$binder->bindKeyValue("httpsStatusId", "https-status-" . ($isNew ? "new" : $id), $item);
+		if($https["active"]) {
+			foreach([".https-provisioning-status", ".domain-verification"] as $selector) {
+				$region = $item->querySelector($selector);
+				$region->setAttribute("data-flux", "live");
+				$region->setAttribute("data-flux-rate", "10");
+			}
+		}
 		$binder->bindKeyValue("canVerify", !$isNew && !$local && !$verified && !$checking, $item);
 		$binder->bindKeyValue("checking", $checking, $item);
 		$binder->bindKeyValue("verified", $verified && !$local && !$isNew, $item);

@@ -12,7 +12,8 @@ are not needed, and `provider.conf` stays unchanged as domains are enabled.
 ## Prerequisites and one-time installation
 
 This setup targets Debian/Ubuntu-style nginx installations with systemd. Install
-nginx with SSL support (1.15.9 or later), OpenSSL, Python 3, Certbot and PHP-FPM.
+nginx with SSL support (1.15.9 or later), OpenSSL, Certbot, PHP CLI (including
+the POSIX extension), GNU coreutils and PHP-FPM.
 The nginx `http` configuration must include `/etc/nginx/sites-enabled/*`, as the
 packaged Debian configuration does. The provider's dependencies and built `www/`
 assets must already be present.
@@ -37,6 +38,7 @@ PHP-FPM's socket exists, and creates:
 | `/etc/nginx/sites-enabled/authwave-provider` | Symlink to `/etc/nginx/authwave/service/nginx/provider.conf` |
 | `/etc/nginx/authwave-php.sock` | Symlink to the socket supplied with `--php-socket` |
 | `/usr/local/sbin/authwave-nginx` | Root-owned copy of the certificate publishing helper |
+| `/usr/local/lib/authwave/service/` | Root-owned standalone PHP service classes used by installed helpers |
 | `/etc/letsencrypt/renewal-hooks/deploy/authwave-nginx` | Symlink to the installed publishing helper |
 | `/etc/nginx/authwave-tls/` | Root-owned certificate snapshots readable by the supplied worker group |
 
@@ -65,7 +67,23 @@ copy. To move the checkout or change PHP versions, first update the correspondin
 symlink deliberately, then rerun installation with the new socket, validate and
 reload nginx. Preserve the generated `hosts/*.conf` files when moving deployments.
 
-## Issuing and enabling a provider hostname
+## Automatic issuance from the admin console
+
+After installing nginx, install the [provisioning worker](../provisioning/README.md):
+
+```sh
+sudo ./bin/authwave-provision install --email YOUR-ACME-CONTACT-EMAIL
+```
+
+NSD must first be rebuilt with the current service files. Thereafter, saving a
+public deployment queues DNS checks, certificate issuance and nginx activation.
+The console shows queued, waiting, retrying, failed and ready statuses. Existing
+deployments can be saved again or queued with `authwave-provision enqueue <hostname>`.
+The worker uses dedicated certificate lineages and passes their paths to the
+publishing helper. The steps below are optional manual diagnostics, not the
+normal per-deployment workflow.
+
+## Manual issuance and hostname activation
 
 First configure delegation and provision its DNS zone, following
 [`../nsd/README.md`](../nsd/README.md). Install the DNS-01 hook from the repository
@@ -127,8 +145,9 @@ AAAA records.
 
 The installed Certbot deploy hook refreshes certificates for already enabled
 hosts in `RENEWED_DOMAINS`, using `RENEWED_LINEAGE`. Unrelated certificates and
-wildcard identifiers are skipped. Initial certificate issuance does not enable a
-new hostname implicitly; run `enable` once as above. Thereafter:
+wildcard identifiers are skipped. The provisioning worker enables new hostnames
+after issuing their certificates. For manually issued certificates, use `enable`
+once as above. Thereafter:
 
 ```sh
 sudo systemctl enable --now certbot.timer
@@ -148,9 +167,9 @@ sudo /usr/local/sbin/authwave-nginx disable login.example.com
 
 This removes its nginx mapping and reloads. It retains certificate snapshots,
 the Certbot lineage and the DNS zone. Remove those separately when no remaining
-deployment uses the hostname. Saving or deleting a provider deployment currently
-manages DNS only; automatic certificate issuance and nginx removal are not part
-of that web request.
+deployment uses the hostname. With the provisioning worker installed, deleting
+the last deployment using a host automatically queues nginx disablement and DNS
+removal. Work runs outside the web request.
 
 ## Additional configuration and validation
 

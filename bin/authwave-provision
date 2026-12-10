@@ -1,0 +1,22 @@
+#!/usr/bin/php
+<?php
+$library = dirname(__DIR__) . "/service/php";
+if(!is_dir($library)) $library = "/usr/local/lib/authwave/service";
+require_once "$library/Runtime.php";
+require_once "$library/Provision.php";
+set_error_handler(static function(int $severity, string $message, string $file, int $line):never {
+    throw new ErrorException($message, 0, $severity, $file, $line);
+});
+try {
+    if(in_array($argv[1] ?? "", ["--help", "-h"], true)) {
+        echo "authwave-provision install --email EMAIL | enqueue HOST | cancel HOST | retry HOST | run | health\n";
+        exit(0);
+    }
+    \Authwave\Service\Runtime::root();
+    $service = new \Authwave\Service\Provision(new \Authwave\Service\Runtime());
+    $service->main(array_slice($argv, 1), dirname(__DIR__));
+}
+catch(Throwable $error) {
+    fwrite(STDERR, $error->getMessage() . "\n");
+    exit(1);
+}

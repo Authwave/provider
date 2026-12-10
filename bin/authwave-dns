@@ -30,6 +30,24 @@ addzone | delzone | zonestatus)
 	;;
 esac
 
+# Installed hosts queue work even while Docker/NSD is temporarily unavailable.
+# Only root can write the queue; PHP retains the same restricted helper interface.
+if [ -x /usr/local/sbin/authwave-provision ] && [ "$1" != zonestatus ]; then
+	if [ "$EUID" -ne 0 ]; then
+		exec /usr/bin/sudo -n -- /etc/nginx/authwave/bin/authwave-dns "$@"
+	fi
+	case "$1" in
+	status) action=health ;;
+	addzone) action=enqueue ;;
+	delzone) action=cancel ;;
+	esac
+	if [ "$#" -eq 2 ]; then
+		exec /usr/bin/env -i PATH=/usr/bin:/bin HOME=/root /usr/local/sbin/authwave-provision "$action" "$2"
+	else
+		exec /usr/bin/env -i PATH=/usr/bin:/bin HOME=/root /usr/local/sbin/authwave-provision "$action"
+	fi
+fi
+
 # Local development without Docker needs neither sudo nor a running daemon.
 if [ ! -x /usr/bin/docker ]
 then
