@@ -9,7 +9,7 @@ set_error_handler(static function(int $severity, string $message, string $file, 
 });
 try {
     if(in_array($argv[1] ?? "", ["--help", "-h"], true)) {
-        echo "authwave-provision install --email EMAIL | enqueue HOST | cancel HOST | retry HOST | run | health\n";
+        echo "authwave-provision install --email EMAIL [--account ID] | enqueue HOST | cancel HOST | retry HOST | run | health\n";
         exit(0);
     }
     \Authwave\Service\Runtime::root();

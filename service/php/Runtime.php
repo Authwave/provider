@@ -14,6 +14,7 @@ class Runtime {
 		"provisionHelper" => "/usr/local/sbin/authwave-provision",
 		"dnsHook" => "/usr/local/sbin/authwave-certbot", "libraries" => "/usr/local/lib/authwave/service",
 		"certbotLive" => "/etc/letsencrypt/live",
+		"certbotAccounts" => "/etc/letsencrypt/accounts/acme-v02.api.letsencrypt.org/directory",
 		"renewHook" => "/etc/letsencrypt/renewal-hooks/deploy/authwave-nginx",
 		"nginxLock" => "/run/lock/authwave-nginx.lock",
 		"state" => "/var/lib/authwave/provisioning", "config" => "/etc/authwave/provisioning.json",

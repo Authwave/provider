@@ -33,6 +33,22 @@ symlinks the systemd units through `/etc/nginx/authwave/service/provisioning/`,
 and enables both `authwave-provision.timer` and the existing `certbot.timer`.
 There is no hard-coded checkout path or application database migration.
 
+If the server has several saved Certbot accounts, add `--account` with the full
+account ID. The email address is a contact setting, not an account selector.
+The installer chooses a sole existing production account automatically and
+refuses ambiguous selection before changing the installed configuration:
+
+```sh
+sudo ./bin/authwave-provision install --email YOUR-ACME-CONTACT-EMAIL \
+  --account YOUR_FULL_ACCOUNT_ID
+```
+
+Account IDs are the directory names under
+`/etc/letsencrypt/accounts/acme-v02.api.letsencrypt.org/directory/`; existing
+certificate renewal files also record their account ID. The selection is stored
+in the root-only worker configuration, passed explicitly to Certbot, and
+preserved when reinstalling without `--account`.
+
 The sudoers rule remains:
 
 ```sudoers

@@ -73,13 +73,17 @@ class Provision {
 		return "authwave-" . hash("sha256", $name);
 	}
 
-	protected function issue(string $name, string $email):void {
-		$this->runtime->command(["/usr/bin/certbot", "certonly", "--manual",
+	protected function issue(string $name, string $email, ?string $account = null):void {
+		$arguments = ["/usr/bin/certbot", "certonly", "--manual",
 			"--preferred-challenges", "dns",
 			"--manual-auth-hook", "/usr/local/sbin/authwave-certbot auth",
 			"--manual-cleanup-hook", "/usr/local/sbin/authwave-certbot cleanup",
 			"--non-interactive", "--agree-tos", "--email", $email, "--keep-until-expiring",
-			"--cert-name", self::certificateName($name), "-d", $name], 1200);
+			"--cert-name", self::certificateName($name), "-d", $name];
+		if($account !== null) {
+			array_push($arguments, "--account", $account);
+		}
+		$this->runtime->command($arguments, 1200);
 	}
 
 	protected function verifyHttps(string $name):void {
@@ -98,7 +102,7 @@ class Provision {
 		throw new RuntimeException("HTTPS readiness check failed: " . trim($result["output"]));
 	}
 
-	public function process(array $job, string $email):void {
+	public function process(array $job, string $email, ?string $account = null):void {
 		$name = Runtime::hostname($job["hostname"]);
 		if(!$this->update($job, ["status" => "working"])) {
 			return;
@@ -127,7 +131,7 @@ class Provision {
 			if(!$this->current($job)) {
 				return;
 			}
-			$this->issue($name, $email);
+			$this->issue($name, $email, $account);
 			if(!$this->current($job)) {
 				return;
 			}
@@ -163,16 +167,35 @@ class Provision {
 			}
 			usort($due, fn(array $a, array $b):int => $a["nextAttempt"] <=> $b["nextAttempt"]);
 			foreach(array_slice($due, 0, 10) as $job) {
-				$this->process($job, $config["email"]);
+				$this->process($job, $config["email"], $config["account"] ?? null);
 			}
 		}, true);
 	}
 
-	public function install(string $repository, string $email):void {
+	public function selectAccount(?string $account):?string {
+		if($account !== null) {
+			if(!preg_match('/^[a-f0-9]{32}$/D', $account)) {
+				throw new RuntimeException("Supply the full 32-character Certbot account ID.");
+			}
+			return $account;
+		}
+		$accounts = glob($this->runtime->path("certbotAccounts") . "/*", GLOB_ONLYDIR);
+		$accounts = array_filter($accounts, fn(string $path):bool => is_file("$path/regr.json"));
+		if(count($accounts) > 1) {
+			throw new RuntimeException("Multiple Certbot accounts found. Rerun install with --account "
+				. "and a full account ID: " . implode(", ", array_map("basename", $accounts)));
+		}
+		return $accounts ? basename(reset($accounts)) : null;
+	}
+
+	public function install(string $repository, string $email, ?string $account = null):void {
 		$r = $this->runtime;
 		if(!filter_var($email, FILTER_VALIDATE_EMAIL)) {
 			throw new RuntimeException("Supply the ACME contact email.");
 		}
+		$previous = is_file($r->path("config"))
+			? json_decode($r->read($r->path("config")), true, flags: JSON_THROW_ON_ERROR) : [];
+		$account = $this->selectAccount($account ?? $previous["account"] ?? null);
 		if(realpath($r->path("alias")) !== realpath($repository)
 		|| !is_dir("$repository/service/provisioning")) {
 			throw new RuntimeException("Run install from the checkout after installing shared nginx.");
@@ -196,7 +219,11 @@ class Provision {
 		chown($r->path("state"), 0);
 		chgrp($r->path("state"), 0);
 		$r->directory(dirname($r->path("config")));
-		$r->atomic($r->path("config"), json_encode(["email" => $email], JSON_THROW_ON_ERROR), 0600);
+		$config = ["email" => $email];
+		if($account !== null) {
+			$config["account"] = $account;
+		}
+		$r->atomic($r->path("config"), json_encode($config, JSON_THROW_ON_ERROR), 0600);
 		$r->installLibraries($repository);
 		$helpers = ["provisionHelper" => "authwave-provision", "dnsHook" => "authwave-certbot",
 			"nginxHelper" => "authwave-nginx"];
@@ -216,8 +243,8 @@ class Provision {
 	public function main(array $arguments, string $repository):void {
 		$action = array_shift($arguments);
 		if($action === "install") {
-			$options = Runtime::options($arguments, ["--email"]);
-			$this->install($repository, $options["--email"] ?? "");
+			$options = Runtime::options($arguments, ["--email", "--account"]);
+			$this->install($repository, $options["--email"] ?? "", $options["--account"] ?? null);
 		}
 		elseif($action === "run" && !$arguments) {
 			$this->run();
@@ -234,7 +261,7 @@ class Provision {
 			$this->enqueue($arguments[0], $action === "cancel" ? "absent" : "present", $action === "retry");
 		}
 		else {
-			throw new RuntimeException("Usage: authwave-provision install --email EMAIL "
+			throw new RuntimeException("Usage: authwave-provision install --email EMAIL [--account ID] "
 				. "| enqueue HOST | cancel HOST | retry HOST | run | health");
 		}
 	}

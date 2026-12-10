@@ -180,8 +180,10 @@ Test::run("PHP installer and save helper queue worker through real HTTPS activat
 		file_put_contents($file, "#!/bin/sh\nexit 0\n"); chmod($file, 0755);
 	}
 	$worker = new Provision($runtime);
+	$worker->install($repository, "certbot@example.com", str_repeat("a", 32));
 	$worker->install($repository, "certbot@example.com");
-	$worker->install($repository, "certbot@example.com");
+	$config = json_decode(file_get_contents("/etc/authwave/provisioning.json"), true);
+	Test::same(str_repeat("a", 32), $config["account"]);
 	Test::same(0600, fileperms("/etc/authwave/provisioning.json") & 0777);
 	Test::check(str_starts_with(file_get_contents("/usr/local/sbin/authwave-provision"), "#!/usr/bin/php"));
 	$name = "queued.example.com";

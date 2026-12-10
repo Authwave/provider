@@ -35,7 +35,8 @@ class ProvisionTest extends TestCase {
 
 	private function paths():array {
 		return ["state" => "$this->directory/queue", "config" => "$this->directory/config.json",
-			"queueLock" => "$this->directory/queue.lock", "workerLock" => "$this->directory/worker.lock"];
+			"queueLock" => "$this->directory/queue.lock", "workerLock" => "$this->directory/worker.lock",
+			"certbotAccounts" => "$this->directory/accounts"];
 	}
 
 	protected function tearDown():void {
@@ -71,6 +72,56 @@ class ProvisionTest extends TestCase {
 		self::assertCount(2, $this->commands);
 		$this->worker->run();
 		self::assertCount(2, $this->commands);
+	}
+
+	public function testConfiguredCertbotAccountIsPassedToNoninteractiveIssuance():void {
+		$account = str_repeat("a", 32);
+		file_put_contents($this->directory . "/config.json", json_encode([
+			"email" => "certbot@example.com", "account" => $account]));
+		$this->worker->enqueue($this->host);
+		$this->worker->run();
+		$arguments = $this->commands[2];
+		$index = array_search("--account", $arguments, true);
+		self::assertNotFalse($index);
+		self::assertSame($account, $arguments[$index + 1]);
+		self::assertSame("ready", $this->worker->read($this->host)["status"]);
+	}
+
+	public function testInstallerRequiresExplicitSelectionForMultipleAccounts():void {
+		$directory = $this->directory . "/accounts";
+		$first = str_repeat("a", 32);
+		$second = str_repeat("b", 32);
+		mkdir($directory);
+		try {
+			self::assertNull($this->worker->selectAccount(null));
+			mkdir("$directory/$first");
+			file_put_contents("$directory/$first/regr.json", "{}");
+			self::assertSame($first, $this->worker->selectAccount(null));
+			mkdir("$directory/$second");
+			file_put_contents("$directory/$second/regr.json", "{}");
+			self::assertSame($second, $this->worker->selectAccount($second));
+			try {
+				$this->worker->selectAccount(null);
+				self::fail("Ambiguous account selection was accepted.");
+			}
+			catch(RuntimeException $error) {
+				self::assertStringContainsString("--account", $error->getMessage());
+			}
+			try {
+				$this->worker->selectAccount("4c0e");
+				self::fail("An abbreviated account ID was accepted.");
+			}
+			catch(RuntimeException $error) {
+				self::assertStringContainsString("full 32-character", $error->getMessage());
+			}
+		}
+		finally {
+			foreach([$first, $second] as $account) {
+				if(is_file("$directory/$account/regr.json")) unlink("$directory/$account/regr.json");
+				if(is_dir("$directory/$account")) rmdir("$directory/$account");
+			}
+			rmdir($directory);
+		}
 	}
 
 	public function testFailuresBackOffAndSavingFailedDeploymentRetries():void {
