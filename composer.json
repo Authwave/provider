@@ -4,7 +4,8 @@
 	"require": {
 		"php": ">=8.4.1",
 		"phpgt/cipher": "^1.0",
-		"phpgt/webengine": "^5.1",
+		"phpgt/webengine": "^5.1.1",
+		"sentry/sentry": "^4.0",
 		"league/commonmark": "^v2.3.5",
 		"ext-curl": "*",
 		"symfony/mailer": "^8.0",
