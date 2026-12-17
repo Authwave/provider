@@ -40,8 +40,16 @@ function go(Element $element, Binder $binder, Uri $uri, Onboarding $onboarding,
 		"/sudo/?" . http_build_query(["return" => $return]));
 
 	$binder->bindKeyValue("needsApplication", $onboarding->needsApplication());
-	$binder->bindKeyValue("completedCount", $onboarding->completedCount());
-	$binder->bindList($onboarding->steps(), templateName: "setup-steps");
+	$steps = iterator_to_array($onboarding->steps());
+	$completedCount = $onboarding->completedCount();
+	if($completedCount === count($steps)) {
+		$element->querySelector("#account-setup")->remove();
+	}
+	else {
+		$binder->bindKeyValue("completedCount", $completedCount);
+		$binder->bindKeyValue("stepCount", count($steps));
+		$binder->bindList($steps, templateName: "setup-steps");
+	}
 	$path = rtrim($uri->getPath(), "/");
 	$scopePath = $path . "/";
 

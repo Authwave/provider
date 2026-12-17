@@ -20,8 +20,8 @@
 			</nav>
 			<div class="sidebar-bottom stack">
 				<section id="account-setup" class="setup-card" aria-labelledby="sidebar-setup-title">
-					<div class="toolbar"><h2 id="sidebar-setup-title">Complete account</h2><span><span data-bind:text="completedCount"></span> of 7 complete</span></div>
-					<progress max="7" data-bind:value="completedCount" aria-label="Account setup progress"></progress>
+					<div class="toolbar"><h2 id="sidebar-setup-title">Complete account</h2><span><span data-bind:text="completedCount"></span> of <span data-bind:text="stepCount"></span> complete</span></div>
+					<progress data-bind:max="stepCount" data-bind:value="completedCount" aria-label="Account setup progress"></progress>
 					<ul class="checklist">
 						<li data-list="setup-steps" data-bind:data-icon="icon" data-bind:data-complete="complete"><span data-bind:text="title"></span></li>
 					</ul>
