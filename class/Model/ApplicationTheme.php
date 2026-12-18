@@ -73,14 +73,45 @@ readonly class ApplicationTheme {
 		return ($luminance + .05) / .05 >= 1.05 / ($luminance + .05) ? "#000000" : "#FFFFFF";
 	}
 
+	/** Match Bright's pink-to-violet hue shift and soft outline saturation/lightness. */
+	public static function secondaryColour(string $hex):string {
+		self::contrastingText($hex); // Validate the same opaque RGB format as the picker.
+		[$r, $g, $b] = array_map(fn($channel) => hexdec($channel) / 255, str_split(substr($hex, 1), 2));
+		$max = max($r, $g, $b);
+		$delta = $max - min($r, $g, $b);
+		$hue = $delta == 0 ? 0 : match($max) {
+			$r => fmod(($g - $b) / $delta, 6),
+			$g => ($b - $r) / $delta + 2,
+			default => ($r - $g) / $delta + 4,
+		};
+		// The default #c328d1 becomes #9e77ed. Greys retain a neutral outline.
+		$hue = fmod($hue * 60 - 35 + 360, 360);
+		$saturation = $delta == 0 ? 0 : 118 / 154;
+		$lightness = 178 / 255;
+		$amplitude = $saturation * min($lightness, 1 - $lightness);
+		$channels = [];
+		foreach([0, 8, 4] as $offset) {
+			$k = fmod($offset + $hue / 30, 12);
+			$channels[] = (int)round(255 * ($lightness - $amplitude * max(-1, min($k - 3, 9 - $k, 1))));
+		}
+		return sprintf("#%02x%02x%02x", ...$channels);
+	}
+
 	public function flairTheme():string {
 		return ($this->colours["uiTheme"] ?? null) === "GitHub" ? "github" : "bright";
 	}
 
 	public function toCss(): string {
 		$declarations = [];
+		$colours = $this->colours;
+		$primary = $colours["primary"] ?? null;
+		if(is_string($primary) && preg_match('/^#[0-9a-f]{6}$/iD', $primary)) {
+			// Supply missing values for older branding while preserving explicit overrides.
+			$colours["secondary"] ??= self::secondaryColour($primary);
+			$colours["buttonPrimaryText"] ??= self::contrastingText($primary);
+		}
 		foreach (self::COLOUR_PROPERTIES as $key => $property) {
-			$colour = $this->colours[$key] ?? null;
+			$colour = $colours[$key] ?? null;
 			// Whitelist both keys and values before embedding database content in CSS.
 			if (is_string($colour) && preg_match(
 				'/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/iD',

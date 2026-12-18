@@ -33,6 +33,20 @@ class ApplicationThemeTest extends TestCase {
 		self::assertSame($expected, ApplicationTheme::contrastingText($background));
 	}
 
+	#[\PHPUnit\Framework\Attributes\DataProvider("contrastColours")]
+	public function testToCss_legacyPrimaryGetsContrastingText(string $background, string $expected):void {
+		$theme = new ApplicationTheme("light", ["primary" => $background], "app");
+		self::assertStringContainsString("--theme-button-primary-text: $expected;", $theme->toCss());
+	}
+
+	public function testSecondaryColour():void {
+		self::assertSame("#9e77ed", ApplicationTheme::secondaryColour("#c328d1"));
+		self::assertSame("#77bced", ApplicationTheme::secondaryColour("#000080"));
+		self::assertSame("#b2b2b2", ApplicationTheme::secondaryColour("#808080"));
+		$theme = new ApplicationTheme("dark", ["primary" => "#000080"], "app");
+		self::assertStringContainsString("--theme-color-secondary: #77bced;", $theme->toCss());
+	}
+
 	public static function contrastColours():iterable {
 		yield ["#FFFF00", "#000000"];
 		yield ["#FFFFFF", "#000000"];

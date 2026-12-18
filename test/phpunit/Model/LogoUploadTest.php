@@ -18,6 +18,22 @@ class LogoUploadTest extends TestCase {
 		}
 	}
 
+	public function testLibxmlErrorHandlingIsRestored():void {
+		$previous = libxml_use_internal_errors();
+		try {
+			foreach([false, true] as $internalErrors) {
+				libxml_use_internal_errors($internalErrors);
+				$this->testSvgValidation('<svg xmlns="http://www.w3.org/2000/svg"/>', "svg");
+				self::assertSame($internalErrors, libxml_use_internal_errors());
+				$this->testSvgValidation('<svg>', null);
+				self::assertSame($internalErrors, libxml_use_internal_errors());
+			}
+		}
+		finally {
+			libxml_use_internal_errors($previous);
+		}
+	}
+
 	public static function svgUploads():iterable {
 		$open = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">';
 		yield "vector logo" => [$open . '<path d="M0 0h24v24z" fill="#123456"/></svg>', "svg"];
@@ -36,6 +52,11 @@ class LogoUploadTest extends TestCase {
 		yield "CSS stylesheet" => [$open . '<style>@import "https://example.test/style.css";</style></svg>', null];
 		yield "XML stylesheet" => ['<?xml-stylesheet href="https://example.test/style.css"?>' . $open . '</svg>', null];
 		yield "DTD" => ['<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]>' . $open . '<text>&x;</text></svg>', null];
+		yield "nested processing instruction" => [$open . '<g><?custom value?></g></svg>', null];
+		yield "XML declaration" => ['<?xml version="1.0"?>' . $open . '</svg>', "svg"];
+		yield "empty file" => ['', null];
+		yield "wrong root" => ['<html xmlns="http://www.w3.org/2000/svg"/>', null];
+		yield "missing namespace" => ['<svg/>', null];
 		yield "invalid XML" => [$open . '<path>', null];
 		yield "not an image" => ['not an image', null];
 	}

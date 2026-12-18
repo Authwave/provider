@@ -7,6 +7,23 @@ function contrastingText(hex) {
 	return (luminance + .05) / .05 >= 1.05 / (luminance + .05) ? "#000000" : "#FFFFFF";
 }
 
+// Keep the preview palette in sync with ApplicationTheme::secondaryColour.
+function secondaryColour(hex) {
+	const [r, g, b] = hex.slice(1).match(/../g).map(channel => parseInt(channel, 16) / 255);
+	const max = Math.max(r, g, b);
+	const delta = max - Math.min(r, g, b);
+	const hue = delta === 0 ? 0 : max === r ? (g - b) / delta % 6
+		: max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+	const rotated = (hue * 60 - 35 + 360) % 360;
+	const lightness = 178 / 255;
+	const amplitude = (delta === 0 ? 0 : 118 / 154) * Math.min(lightness, 1 - lightness);
+	return "#" + [0, 8, 4].map(offset => {
+		const k = (offset + rotated / 30) % 12;
+		return Math.round(255 * (lightness - amplitude * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
+			.toString(16).padStart(2, "0");
+	}).join("");
+}
+
 const editors = new WeakSet();
 
 function initialise() {
@@ -49,7 +66,7 @@ function initialise() {
 			stylesheet.href = new URL("/style.css", location.origin).href;
 			doc.head.append(stylesheet);
 			const style = doc.createElement("style");
-			style.textContent = `${hasColour ? `:root[data-flair-theme="${theme}"] { --theme-color-primary:${hex.value}; --theme-button-primary-text:${contrastingText(hex.value)}; }` : ""}
+			style.textContent = `${hasColour ? `:root[data-flair-theme="${theme}"] { --theme-color-primary:${hex.value}; --theme-color-secondary:${secondaryColour(hex.value)}; --theme-button-primary-text:${contrastingText(hex.value)}; }` : ""}
 				body.dir--login { --authwave-space-topper:1.5rem; min-height:0; padding:1.5rem 1rem; margin:0; box-sizing:border-box; }
 				body.dir--login > main { width:100%; max-width:26rem; min-width:0; box-sizing:border-box; margin:auto; }
 				body.dir--login h1 { font-size:1.5rem; }

@@ -150,12 +150,12 @@ class LoginDesignTest extends TestCase {
 	public static function brandingCases():array {
 		return [
 			"default branding" => ["index", [], null, "", "", null],
-			"SVG pair" => ["index", ["logo.svg", "logo_dark.svg"], "#123456", "logo.svg", "logo_dark.svg", "--theme-color-primary: #123456;"],
+			"SVG pair" => ["index", ["logo.svg", "logo_dark.svg"], "#123456", "logo.svg", "logo_dark.svg", "--theme-color-primary: #123456; --theme-color-secondary: #77ede3; --theme-button-primary-text: #FFFFFF;"],
 			"mixed formats" => ["authenticate", ["logo.png", "logo_dark.jpeg"], "#abc", "logo.png", "logo_dark.jpeg", "--theme-color-primary: #abc;"],
 			"light only" => ["security-check", ["logo.jpg"], null, "logo.jpg", "logo.jpg", null],
 			"dark only" => ["success", ["logo_dark.PNG"], "#11223344", "", "logo_dark.PNG", "--theme-color-primary: #11223344;"],
 			"invalid colour and unrelated files" => ["index", ["logo.txt", "logo_old.svg"], "red; display: none", "", "", null],
-			"both colours" => ["index", [], "#123456", "", "", "--theme-color-primary: #123456; --theme-color-secondary: #abcdef;", "#abcdef"],
+			"both colours" => ["index", [], "#123456", "", "", "--theme-color-primary: #123456; --theme-color-secondary: #abcdef; --theme-button-primary-text: #FFFFFF;", "#abcdef"],
 			"secondary only" => ["authenticate", [], null, "", "", "--theme-color-secondary: #abcd;", "#abcd"],
 			"invalid secondary" => ["security-check", [], "#abc", "", "", "--theme-color-primary: #abc;", "red; display: none"],
 			"invalid primary with secondary" => ["success", [], "invalid", "", "", "--theme-color-secondary: #12345678;", "#12345678"],
@@ -170,7 +170,7 @@ class LoginDesignTest extends TestCase {
 			]), "Test application", random_bytes(32), "client.example.test", "/callback"));
 		$view = new View("login/index");
 		$this->call("_common", "go", $view->document, $view->binder, $this->login);
-		self::assertSame(":root[data-flair-theme=\"bright\"][data-color-scheme=\"light\"] { --theme-color-primary: #123456; }\n:root[data-flair-theme=\"bright\"][data-color-scheme=\"dark\"] { --theme-color-primary: #abcdef; --theme-color-page: #111; }",
+		self::assertSame(":root[data-flair-theme=\"bright\"][data-color-scheme=\"light\"] { --theme-color-primary: #123456; --theme-color-secondary: #77ede3; --theme-button-primary-text: #FFFFFF; }\n:root[data-flair-theme=\"bright\"][data-color-scheme=\"dark\"] { --theme-color-primary: #abcdef; --theme-color-secondary: #77ede3; --theme-color-page: #111; --theme-button-primary-text: #000000; }",
 			$view->document->querySelector("#application-theme")->textContent);
 		$html = (string)$view->document;
 		self::assertGreaterThan(strpos($html, '/style.css'), strpos($html, 'id="application-theme"'));

@@ -1,8 +1,9 @@
 <?php
 namespace Authwave\Model;
 
-use DOMDocument;
-use DOMXPath;
+use GT\Dom\Element;
+use GT\Dom\ProcessingInstruction;
+use GT\Dom\XMLDocument;
 use ErrorException;
 use finfo;
 
@@ -33,23 +34,41 @@ readonly class LogoUpload {
 			};
 		}
 		$xml = file_get_contents($path);
-		if($xml === false || stripos($xml, "<!DOCTYPE") !== false) {
+		if($xml === false || $xml === "" || stripos($xml, "<!DOCTYPE") !== false) {
 			return null;
 		}
-		$document = new DOMDocument();
-		if(!$document->loadXML($xml, LIBXML_NONET)
-		|| $document->documentElement?->localName !== "svg"
-		|| $document->documentElement->namespaceURI !== "http://www.w3.org/2000/svg") {
-			return null;
+		$internalErrors = libxml_use_internal_errors();
+		try {
+			// Use a valid seed document so loadXML can report parsing failure explicitly.
+			$document = new XMLDocument("<svg/>");
+			$document->substituteEntities = false;
+			if(!$document->loadXML($xml, LIBXML_NONET)
+			|| $document->documentElement?->localName !== "svg"
+			|| $document->documentElement->namespaceURI !== "http://www.w3.org/2000/svg") {
+				return null;
+			}
+			if($this->hasProcessingInstruction($document)) {
+				return null;
+			}
+			return $this->isPassiveSvg($document) ? "svg" : null;
 		}
-		$xpath = new DOMXPath($document);
-		if($xpath->evaluate("count(//processing-instruction())") > 0) {
-			return null;
+		finally {
+			libxml_clear_errors();
+			libxml_use_internal_errors($internalErrors);
 		}
-		return $this->isPassiveSvg($document) ? "svg" : null;
 	}
 
-	private function isPassiveSvg(DOMDocument $document):bool {
+	private function hasProcessingInstruction(XMLDocument|Element $node):bool {
+		foreach($node->childNodes as $child) {
+			if($child instanceof ProcessingInstruction
+			|| ($child instanceof Element && $this->hasProcessingInstruction($child))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private function isPassiveSvg(XMLDocument $document):bool {
 		$elements = ["svg", "g", "defs", "path", "rect", "circle", "ellipse", "line",
 			"polyline", "polygon", "text", "tspan", "title", "desc", "linearGradient",
 			"radialGradient", "stop", "clipPath", "mask", "pattern", "symbol", "use", "style"];

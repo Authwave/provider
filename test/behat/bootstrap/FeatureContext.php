@@ -136,10 +136,22 @@ class FeatureContext extends MinkContext {
 					const frame = document.querySelector("[data-login-preview]");
 					const button = frame.contentDocument?.querySelector("button.primary");
 					return button && frame.srcdoc.includes(' . json_encode($colour) . ')
-						&& frame.contentWindow.getComputedStyle(button).color === ' . json_encode($expected) . ';
+						&& frame.contentWindow.getComputedStyle(button).color === ' . json_encode($expected) . '
+						&& frame.contentWindow.getComputedStyle(button).backgroundColor === ' . json_encode($this->rgbColour($colour)) . '
+						&& (() => {
+							const input = frame.contentDocument.querySelector("input");
+							input.style.transition = "none";
+							input.focus();
+							return frame.contentWindow.getComputedStyle(input).outlineColor === '
+								. json_encode($this->rgbColour(\Authwave\Model\ApplicationTheme::secondaryColour($colour))) . ';
+						})();
 				})()'), "Button text must contrast against " . $colour . " in " . $mode . " mode.");
 			}
 		}
+	}
+
+	private function rgbColour(string $hex):string {
+		return "rgb(" . implode(", ", array_map(hexdec(...), str_split(substr($hex, 1), 2))) . ")";
 	}
 
 	#[Then('the customisation setup step should be :state')]
