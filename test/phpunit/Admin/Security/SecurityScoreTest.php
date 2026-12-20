@@ -41,6 +41,27 @@ class SecurityScoreTest extends TestCase {
 		self::assertSame($expectedAdjustment, array_sum(array_column($sut->checks, "adjustment")));
 	}
 
+	#[DataProvider("regenerationReports")]
+	public function testRegenerationReportsAreAdvisory(string $mode, string $advice):void {
+		$sut = new SecurityScore(null, null, [], "/settings/",
+			[["title" => "Production", "regeneration" => $mode]]);
+		self::assertSame("C", $sut->grade);
+		$check = $sut->checks[array_key_last($sut->checks)];
+		self::assertStringStartsWith("Production: ", $check->description);
+		self::assertStringContainsString($advice, $check->description);
+		self::assertStringContainsString("cannot verify rotation", $check->description);
+		self::assertSame(0, $check->adjustment);
+		self::assertSame("/settings/", $check->url);
+	}
+
+	public static function regenerationReports():iterable {
+		yield ["native", "automatic native"];
+		yield ["container", "automatic container"];
+		yield ["custom", "custom session ID regeneration callback"];
+		yield ["none", "Provide a regenerateSession callback"];
+		yield ["unknown", "Update the client"];
+	}
+
 	public static function productionHosts():iterable {
 		yield "explicit HTTPS" => ["https://login.example.com", true, 1];
 		yield "no scheme" => ["login.example.com", true, 1];

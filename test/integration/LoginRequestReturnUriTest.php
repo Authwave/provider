@@ -21,7 +21,8 @@ class LoginRequestReturnUriTest extends TestCase {
 	#[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
 	#[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
 	#[\PHPUnit\Framework\Attributes\DataProvider("destinations")]
-	public function testLoginSavesValidatedDestination(?string $requested, ?string $expected):void {
+	public function testLoginSavesValidatedDestinationAndRegenerationReport(?string $requested, ?string $expected,
+		mixed $regeneration = null, string $expectedRegeneration = "unknown"):void {
 		require dirname(__DIR__, 2) . "/page/_common.php";
 		$secret = str_repeat("s", 32);
 		$deployment = new ApplicationDeployment(
@@ -37,6 +38,7 @@ class LoginRequestReturnUriTest extends TestCase {
 			"action" => "login", "secretIv" => (string)new InitVector(),
 			// A caller cannot bypass origin validation through the encrypted payload.
 			"returnUri" => "https://evil.example/steal",
+			"sessionRegeneration" => $regeneration,
 		]), $iv))->encrypt(new Key($secret));
 		$query = ["c" => (string)$cipher, "i" => (string)$iv, "d" => "deployment"];
 		if(!is_null($requested)) {
@@ -49,6 +51,7 @@ class LoginRequestReturnUriTest extends TestCase {
 			$this->createStub(\Authwave\Admin\Onboarding\AdminProvider::class));
 
 		self::assertSame($expected, $login->getDataKey("returnUri"));
+		self::assertSame($expectedRegeneration, $login->getDataKey("sessionRegeneration"));
 		self::assertSame($deployment, $login->getDeployment());
 		self::assertNotEmpty($login->getDataKey("secretIv"));
 	}
@@ -59,6 +62,12 @@ class LoginRequestReturnUriTest extends TestCase {
 			["https://app.example.test/members", "https://app.example.test/members"],
 			["https://evil.example/steal", null],
 			[null, null],
+			[null, null, "native", "native"],
+			[null, null, "container", "container"],
+			[null, null, "custom", "custom"],
+			[null, null, "none", "none"],
+			[null, null, "unrecognised", "unknown"],
+			[null, null, ["native"], "unknown"],
 		];
 	}
 }

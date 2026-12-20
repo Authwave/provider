@@ -860,6 +860,30 @@ class ApplicationRepositoryTest extends TestCase {
 		}
 	}
 
+	public function testSessionRegeneration_reportsAreScopedAndOlderClientsClearStaleClaims():void {
+		$deployment = $this->clientDeployment("login.test", true, true, true);
+		foreach(["native", "container", "custom", "none", null, "invalid"] as $mode) {
+			$this->store->recordSessionRegeneration($deployment->id, $mode);
+			self::assertSame([["title" => $deployment->title,
+				"regeneration" => $mode === null || $mode === "invalid" ? "unknown" : $mode]],
+				$this->store->getSessionRegeneration($this->actor, "mine"));
+			self::assertSame(1, (int)$this->database->executeSql(
+				"select count(*) as total from ClientSessionSecurity")->fetch()->getInt("total"));
+		}
+		$this->expectException(HttpNotFound::class);
+		$this->store->getSessionRegeneration($this->actor, "foreign");
+	}
+
+	public function testSessionRegeneration_newDeploymentIsUnknownAndDeletionCleansReport():void {
+		$deployment = $this->clientDeployment("login.test", true, true, true);
+		self::assertSame("unknown", $this->store->getSessionRegeneration($this->actor, "mine")[0]["regeneration"]);
+		$this->store->recordSessionRegeneration($deployment->id, "none");
+		$this->database->executeSql("delete from ApplicationDeployment where id = ?", [$deployment->id]);
+		self::assertSame([], $this->store->getSessionRegeneration($this->actor, "mine"));
+		self::assertSame(0, (int)$this->database->executeSql(
+			"select count(*) as total from ClientSessionSecurity")->fetch()->getInt("total"));
+	}
+
 	public function testRecordClientLogin_completesOnceForAnOwnedProductionApplication():void {
 		$deployment = $this->clientDeployment("login.test", true, true, true);
 		$user = new User("owner", $deployment, "owner@example.test");

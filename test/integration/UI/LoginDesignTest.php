@@ -236,16 +236,22 @@ class LoginDesignTest extends TestCase {
 		$this->redirects("https://client.example.test/callback?do=cancel", fn() => $this->call("index", "do_cancel", $this->response, $this->session, $this->login, $this->audit, $this->anonymous));
 	}
 
-	public function testSuccessRendersEncryptedClientReturn():void {
+	#[\PHPUnit\Framework\Attributes\DataProvider("regenerationModes")]
+	public function testSuccessRendersEncryptedClientReturn(?string $regeneration):void {
 		$this->session = $this->createMock(Session::class);
 		$view = new View("login/success");
 		$iv = new InitVector();
 		$this->login->setState(LoginState::LOGGED_IN);
-		$this->login->setData(["secretIv" => (string)$iv, "returnQuery" => "next=account"]);
+		$data = ["secretIv" => (string)$iv, "returnQuery" => "next=account"];
+		if($regeneration !== null) { $data["sessionRegeneration"] = $regeneration; }
+		$this->login->setData($data);
+		$applications = $this->createMock(ApplicationRepository::class);
+		$applications->expects(self::once())->method("recordSessionRegeneration")
+			->with($this->deployment->id, $regeneration);
 		$this->users->method("get")->willReturn($this->user);
 		$this->session->expects(self::once())->method("kill");
 		$this->call("_common", "go", $view->document, $view->binder, $this->login);
-		$this->call("success", "go", new Input(["debug" => "1"]), $this->response, $view->binder, $this->login, $this->users, $this->session, $this->audit, new AdminAccess($this->createStub(\GT\Database\Query\QueryCollection::class), null), $this->createStub(Request::class), $this->createStub(ApplicationRepository::class), $this->createStub(\GT\Cookie\CookieHandler::class));
+		$this->call("success", "go", new Input(["debug" => "1"]), $this->response, $view->binder, $this->login, $this->users, $this->session, $this->audit, new AdminAccess($this->createStub(\GT\Database\Query\QueryCollection::class), null), $this->createStub(Request::class), $applications, $this->createStub(\GT\Cookie\CookieHandler::class));
 		$uri = $view->document->querySelector("main p a")->getAttribute("href");
 		self::assertStringStartsWith("https://client.example.test/callback?", $uri);
 		parse_str(parse_url($uri, PHP_URL_QUERY), $query);
@@ -282,6 +288,14 @@ class LoginDesignTest extends TestCase {
 		self::assertSame($idle, $data["idleTimeoutMinutes"]);
 		self::assertSame($started->getTimestamp(), $data["authenticatedAt"]);
 		self::assertSame($session->expiresAt?->getTimestamp() ?? 0, $data["expiresAt"]);
+	}
+
+	public static function regenerationModes():iterable {
+		yield [null];
+		yield ["native"];
+		yield ["container"];
+		yield ["custom"];
+		yield ["none"];
 	}
 
 	public static function localSessionPolicies():iterable {

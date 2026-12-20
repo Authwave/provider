@@ -496,6 +496,19 @@ remote revocation controls for them. Provider administration logins and developm
 previews are separate from application sessions. Applications can impose additional
 local limits of their own.
 
+The PHP client also includes `sessionRegeneration` in the encrypted login request:
+`native` means automatic native PHP session ID rotation, `container` means automatic
+rotation through a regeneratable session container, and `custom` means a developer
+callback is configured, and `none` means a custom session container has no rotation
+callback. Older or unrecognised reports are `unknown`. Migration 037 stores the
+latest report per deployment when a normal application login completes on the
+provider. Administration and development-preview logins do not change it.
+The Security panel advises developers to supply `regenerateSession` when rotation
+is missing. These are declared capabilities, not confirmation that the browser
+returned to the client or that rotation succeeded. They do not affect the security
+grade, session timeout policy, or whether login is permitted. Mixed client
+configurations sharing a deployment may replace one another's latest report.
+
 Migration 035 permits an unlimited expiry; migration 036 identifies client-enforced
 session records. Protocol-1 clients and their signed validation endpoint remain
 supported for compatibility. Their remote validation/revocation semantics apply

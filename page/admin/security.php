@@ -245,7 +245,8 @@ function go(
 
 	$score = new SecurityScore($savedPolicy, $production,
 		$sessionDeployment === "" ? $sessions : $users->activeSessions($actor, $applicationId),
-		$applicationCatalogue->selected()->settingsUrl);
+		$applicationCatalogue->selected()->settingsUrl,
+		$applicationRepository->getSessionRegeneration($actor, $applicationId));
 	$binder->bindKeyValue("securityGrade", $score->grade);
 	$binder->bindKeyValue("securityGradeLabel", "Security grade " . $score->grade);
 	$checkTemplate = $lists->get($document, "security-checks");

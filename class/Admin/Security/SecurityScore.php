@@ -9,9 +9,12 @@ readonly class SecurityScore {
 	/** @var list<SecurityCheck> */
 	public array $checks;
 
-	/** @param list<ActiveSession> $sessions */
+	/**
+	 * @param list<ActiveSession> $sessions
+	 * @param list<array{title: string, regeneration: string}> $regenerationReports
+	 */
 	public function __construct(?ApplicationSessionPolicy $policy, ?ApplicationDeployment $production,
-		array $sessions, string $settingsUrl) {
+		array $sessions, string $settingsUrl, array $regenerationReports = []) {
 		$checks = [];
 
 		if($policy === null || !$policy->hasLimits()) {
@@ -68,6 +71,19 @@ readonly class SecurityScore {
 			$checks []= new SecurityCheck($sessions === []
 				? "No active sessions to assess."
 				: "Provider-validated sessions support remote revocation.", 0, "#sessions");
+		}
+
+		foreach($regenerationReports as $report) {
+			$description = match($report["regeneration"]) {
+				"native" => "The latest login request reports automatic native session ID regeneration.",
+				"container" => "The latest login request reports automatic container session ID regeneration.",
+				"custom" => "The latest login request reports a custom session ID regeneration callback.",
+				"none" => "The latest login request reports no session ID regeneration. "
+					. "Provide a regenerateSession callback to protect against session fixation.",
+				default => "Session ID regeneration is unknown. Update the client to report its configuration.",
+			};
+			$checks []= new SecurityCheck($report["title"] . ": " . $description
+				. " Client reports are advisory; the provider cannot verify rotation.", 0, $settingsUrl);
 		}
 
 		$position = 3 + array_sum(array_map(fn(SecurityCheck $check) => $check->adjustment, $checks));

@@ -5,6 +5,7 @@
 		"php": ">=8.4.1",
 		"phpgt/cipher": "^1.0",
 		"phpgt/webengine": "^5.1.1",
+		"phpgt/session": "dev-security-hardening as v1.2.8",
 		"sentry/sentry": "^4.0",
 		"league/commonmark": "^v2.3.5",
 		"ext-curl": "*",

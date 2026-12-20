@@ -99,6 +99,7 @@ function go(
 		}
 		$cookies->set($cookieName, $clientSession->id, new \DateTimeImmutable("@0"),
 			"", $request->getUri()->getScheme() === "https", true);
+		$applications->recordSessionRegeneration($deployment->id, $loginSession->getDataKey("sessionRegeneration"));
 		$applications->recordClientLogin($user);
 	}
 

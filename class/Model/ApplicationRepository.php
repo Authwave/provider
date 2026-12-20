@@ -618,6 +618,24 @@ readonly class ApplicationRepository {
 		});
 	}
 
+	public function recordSessionRegeneration(string $deploymentId, ?string $mode):void {
+		$mode = in_array($mode, ["native", "container", "custom", "none"], true) ? $mode : "unknown";
+		$this->database->queryCollection("client_session_security")
+			->query("record", $deploymentId, $mode);
+	}
+
+	/** @return list<array{title: string, regeneration: string}> */
+	public function getSessionRegeneration(User $administrator, string $applicationId):array {
+		$this->get($administrator, $applicationId);
+		$result = [];
+		foreach($this->database->queryCollection("client_session_security")
+			->fetchAll("getByApplication", $applicationId) as $row) {
+			$result []= ["title" => $row->getString("title"),
+				"regeneration" => $row->getString("regeneration")];
+		}
+		return $result;
+	}
+
 	public function recordClientLogin(User $actor):void {
 		$this->transaction(function()use($actor):void {
 			$deployment = $this->productionDeployment($actor->applicationDeploymentId);

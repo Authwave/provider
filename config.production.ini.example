@@ -1,0 +1,7 @@
+; GlitchTip project: authwave-provider
+; Merge this section into the server-only config.production.ini.
+; Replace the placeholder with this project's PHP/Sentry DSN from GlitchTip.
+; Keep existing production settings and do not commit the populated file.
+[sentry]
+dsn="https://PUBLIC_KEY@glitchtip.brightflair.com/PROJECT_ID"
+environment=production
