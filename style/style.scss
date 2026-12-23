@@ -97,19 +97,6 @@
 
 	&[data-flair-theme="bright"] {
 		@include bright.bright;
-
-		--theme-button-primary-background-hover: color-mix(in srgb, var(--theme-button-primary-background) 80%, white);
-		--theme-control-border-hover: color-mix(in srgb, var(--theme-control-border) 70%, var(--theme-color-heading));
-		--theme-button-border-hover: var(--theme-control-border-hover);
-		--theme-button-primary-border-hover: color-mix(in srgb, var(--theme-button-primary-border) 70%, var(--theme-color-heading));
-
-		// Buttons and button-like controls share the metric cards' elevation.
-		--theme-button-shadow: var(--theme-surface-shadow);
-		--theme-button-shadow-hover: var(--theme-surface-shadow);
-		--theme-button-shadow-active: var(--theme-surface-shadow);
-		--theme-button-primary-shadow: var(--theme-surface-shadow);
-		--theme-button-primary-shadow-hover: var(--theme-surface-shadow);
-		--theme-button-primary-shadow-active: var(--theme-surface-shadow);
 	}
 }
 
